@@ -12,6 +12,8 @@ export const MAX_UNDO_DELETIONS = 20;
 export class DbzService {
   public storageWarning = '';
   public storageConflict = false;
+  private pendingSave = false;
+  get hasPendingSave(): boolean { return this.pendingSave; }
   private lastStoredValue: string | null = null;
   private canPersist = true;
   private items: Character[] = this.load();
@@ -81,6 +83,7 @@ export class DbzService {
       this.storageConflict = false;
       this.storageWarning = '';
       this.canPersist = true;
+      this.pendingSave = false;
       return true;
     } catch {
       this.storageWarning = 'No se pudo cargar la versión guardada. Conserva una copia de tu equipo antes de cerrar la página.';
@@ -112,12 +115,20 @@ export class DbzService {
       { id: uuid(), name: 'Vegeta', power: 7500 }
     ];
   }
+  retrySave(): boolean {
+    if (!this.pendingSave) return false;
+    if (!this.checkForExternalChanges()) return false;
+    this.save();
+    return !this.pendingSave;
+  }
   private save(): void {
+    this.pendingSave = true;
     if (!this.canPersist) return;
     try {
       const serialized = JSON.stringify(this.items);
       localStorage.setItem(CHARACTER_STORAGE_KEY, serialized);
       this.lastStoredValue = serialized;
+      this.pendingSave = false;
       this.storageWarning = '';
     } catch {
       this.storageWarning = 'Los cambios solo están en esta sesión: el navegador no permitió guardarlos.';

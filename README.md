@@ -34,6 +34,12 @@ antes de un despliegue público, planifica la actualización de Angular y Node a
   La selección cambia solo la vista: no modifica el orden guardado ni las copias de seguridad,
   y vuelve a **Orden original** al recargar la página.
 - Cancelar una edición conserva los datos originales.
+- Si el navegador no permite guardar cambios del equipo, aparece **Reintentar guardado**.
+  El botón guarda el equipo completo de la sesión cuando el almacenamiento vuelve a estar disponible,
+  sin modificar el formulario ni el historial de eliminaciones. No incluye los borradores del formulario.
+  Si otra pestaña cambió los datos guardados, se bloquea el reintento para evitar sobrescribirlos.
+  Puedes descargar una copia JSON antes de cargar la versión guardada o cerrar la página.
+  También se solicita el aviso nativo de salida mientras haya cambios del equipo pendientes de guardar.
 - Si hay cambios en el formulario, se pide confirmar antes de descartarlos al cambiar de
   personaje, cancelar, eliminar el personaje en edición o cargar la versión guardada.
   Rechazar mantiene el borrador, incluso si todavía contiene errores. Pulsar **Editar** otra vez

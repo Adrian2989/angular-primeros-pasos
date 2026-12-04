@@ -200,4 +200,73 @@ describe('DbzService persistence and validation', () => {
     expect(service.addCharacter({ name: 'Gohan', power: 1 })).toBeTrue();
     expect(new DbzService().characters.some(c => c.name === 'Bulma')).toBeTrue();
   });
+
+  it('retries the complete session after a write failure without changing identities or undo history', () => {
+    const service = new DbzService();
+    const write = spyOn(Storage.prototype, 'setItem').and.throwError('Quota exceeded');
+    service.addCharacter({ name: 'Bulma', power: 10 });
+    service.updateCharacter({ ...service.characters[0], power: 42 });
+    service.deleteCharacterById(service.characters[1].id!);
+    const team = service.characters;
+    expect(service.hasPendingSave).toBeTrue();
+    expect(service.retrySave()).toBeFalse();
+    expect(service.hasPendingSave).toBeTrue();
+    expect(service.characters).toEqual(team);
+    write.and.callThrough();
+    expect(service.retrySave()).toBeTrue();
+    expect(service.hasPendingSave).toBeFalse();
+    expect(service.storageWarning).toBe('');
+    expect(service.undoCount).toBe(1);
+    expect(new DbzService().characters).toEqual(team);
+    expect(service.undoLastDeletion()?.name).toBe('Goku');
+  });
+
+  it('does not write while reads are unavailable and can retry when they recover', () => {
+    const service = new DbzService();
+    const read = spyOn(Storage.prototype, 'getItem').and.throwError('Unavailable');
+    const write = spyOn(Storage.prototype, 'setItem').and.callThrough();
+    service.addCharacter({ name: 'Bulma', power: 0 });
+    expect(service.hasPendingSave).toBeTrue();
+    expect(service.retrySave()).toBeFalse();
+    expect(write).not.toHaveBeenCalled();
+    read.and.callThrough();
+    expect(service.retrySave()).toBeTrue();
+    expect(new DbzService().characters).toEqual(service.characters);
+  });
+
+  it('does not overwrite another tab when retrying pending changes and clears them only on reload', () => {
+    const service = new DbzService();
+    const write = spyOn(Storage.prototype, 'setItem').and.throwError('Quota exceeded');
+    service.addCharacter({ name: 'Trunks', power: 100 });
+    const team = service.characters;
+    write.and.callThrough();
+    new DbzService().addCharacter({ name: 'Bulma', power: 0 });
+    const stored = localStorage.getItem(CHARACTER_STORAGE_KEY);
+    expect(service.retrySave()).toBeFalse();
+    expect(service.storageConflict).toBeTrue();
+    expect(service.hasPendingSave).toBeTrue();
+    expect(service.characters).toEqual(team);
+    expect(localStorage.getItem(CHARACTER_STORAGE_KEY)).toBe(stored);
+    localStorage.setItem(CHARACTER_STORAGE_KEY, 'broken');
+    expect(service.reloadFromStorage()).toBeFalse();
+    expect(service.hasPendingSave).toBeTrue();
+    localStorage.setItem(CHARACTER_STORAGE_KEY, stored!);
+    expect(service.reloadFromStorage()).toBeTrue();
+    expect(service.hasPendingSave).toBeFalse();
+    expect(service.characters.some(c => c.name === 'Trunks')).toBeFalse();
+    expect(service.characters.some(c => c.name === 'Bulma')).toBeTrue();
+  });
+
+  it('does not write examples or unchanged data when there is no pending save', () => {
+    const service = new DbzService();
+    const write = spyOn(Storage.prototype, 'setItem').and.callThrough();
+    expect(service.hasPendingSave).toBeFalse();
+    expect(service.retrySave()).toBeFalse();
+    expect(write).not.toHaveBeenCalled();
+    service.addCharacter({ name: 'Bulma', power: 0 });
+    expect(service.hasPendingSave).toBeFalse();
+    write.calls.reset();
+    expect(service.retrySave()).toBeFalse();
+    expect(write).not.toHaveBeenCalled();
+  });
 });
