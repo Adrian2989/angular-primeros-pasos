@@ -22,7 +22,10 @@ antes de un despliegue público, planifica la actualización de Angular y Node a
   Los mismos criterios se aplican al formulario, al almacenamiento y a las importaciones.
 - Buscar no distingue mayúsculas de minúsculas.
 - El listado muestra hasta 20 personajes por página. **Anterior** y **Siguiente** permiten
-  recorrer todos los resultados, con un contador de rango y página. Buscar u ordenar vuelve
+  recorrer todos los resultados. **Primera**, **Última** e **Ir a página** permiten saltar
+  directamente sin recorrer páginas intermedias, con un contador de rango y página.
+  Estos controles aparecen cuando hay varias páginas y el foco pasa al resumen tras navegar.
+  Conservan la búsqueda, el orden y el borrador del formulario. Buscar u ordenar vuelve
   a la primera página y se aplica al equipo completo. Al editar o recuperar un personaje se
   muestra su página si coincide con la búsqueda. Eliminar el último personaje de una página
   vacía vuelve a la página anterior. La página seleccionada no se guarda al recargar.

@@ -40,12 +40,21 @@
         </p>
         <dbz-list [characterList]="view.characters" [deletingDisabled]="storageConflict" (onDelete)="onDeleteCharacter($event)"
           (onEdit)="onEditCharacter($event)"></dbz-list>
-        <nav *ngIf="view.pages > 1" class="d-flex gap-2 align-items-center mt-3" aria-label="Páginas de personajes">
+        <nav *ngIf="view.pages > 1" class="d-flex flex-wrap gap-2 align-items-center mt-3" aria-label="Páginas de personajes">
+          <button id="first-page" type="button" class="btn btn-outline-primary" [disabled]="view.page === 1"
+            (click)="goToPage(1)">Primera</button>
           <button id="previous-page" type="button" class="btn btn-outline-primary" [disabled]="view.page === 1"
             (click)="goToPage(view.page - 1)">Anterior</button>
           <span>Página {{ view.page }} de {{ view.pages }}</span>
+          <label for="character-page">Ir a página</label>
+          <select id="character-page" class="form-select w-auto" [ngModel]="view.page" (ngModelChange)="goToPage($event)"
+            aria-describedby="page-summary">
+            <option *ngFor="let page of view.pageOptions" [ngValue]="page">{{ page }}</option>
+          </select>
           <button id="next-page" type="button" class="btn btn-outline-primary" [disabled]="view.page === view.pages"
             (click)="goToPage(view.page + 1)">Siguiente</button>
+          <button id="last-page" type="button" class="btn btn-outline-primary" [disabled]="view.page === view.pages"
+            (click)="goToPage(view.pages)">Última</button>
         </nav>
       </ng-container>
     </section>
