@@ -11,6 +11,11 @@ type CharacterSort = 'original' | 'name-asc' | 'name-desc' | 'power-asc' | 'powe
 export class MainPageComponent implements AfterViewChecked, OnDestroy {
   public query = '';
   public sortBy: CharacterSort = 'original';
+  public minimumPower = '';
+  public maximumPower = '';
+  public powerFilterError = '';
+  public invalidPowerLimit: 'minimum' | 'maximum' | null = null;
+  public appliedPowerRange: { minimum: number | null; maximum: number | null } | null = null;
   public selectedCharacter: Character | null = null;
   public message = '';
   public saveVersion = 0;
@@ -20,6 +25,8 @@ export class MainPageComponent implements AfterViewChecked, OnDestroy {
   @ViewChild(ListComponent) characterList?: ListComponent;
   @ViewChild('searchInput') searchInput?: ElementRef<HTMLInputElement>;
   @ViewChild('pageSummary') pageSummary?: ElementRef<HTMLParagraphElement>;
+  @ViewChild('minimumPowerInput') minimumPowerInput?: ElementRef<HTMLInputElement>;
+  @ViewChild('maximumPowerInput') maximumPowerInput?: ElementRef<HTMLInputElement>;
   private focusAfterRender: { kind: 'form' } | { kind: 'page' } | { kind: 'list'; id?: string } | null = null;
   private focusRequest = 0;
   private destroyed = false;
@@ -80,6 +87,46 @@ export class MainPageComponent implements AfterViewChecked, OnDestroy {
     this.sortBy = sort;
     this.requestedPage = 1;
   }
+  onApplyPowerRange(): void {
+    const parseLimit = (value: string): number | null | undefined => {
+      const text = value.trim();
+      if (!text) return null;
+      if (!/^\d+$/.test(text) || !Number.isSafeInteger(Number(text))) return undefined;
+      return Number(text);
+    };
+    const minimum = parseLimit(this.minimumPower);
+    const maximum = parseLimit(this.maximumPower);
+    this.powerFilterError = '';
+    this.invalidPowerLimit = null;
+    if (minimum === undefined || maximum === undefined) {
+      this.powerFilterError = 'Usa números enteros de 0 a 9007199254740991, o deja el límite vacío.';
+      this.invalidPowerLimit = minimum === undefined ? 'minimum' : 'maximum';
+    } else if (minimum !== null && maximum !== null && minimum > maximum) {
+      this.powerFilterError = 'El poder máximo debe ser igual o mayor que el mínimo.';
+      this.invalidPowerLimit = 'maximum';
+    } else {
+      this.appliedPowerRange = minimum === null && maximum === null ? null : { minimum, maximum };
+      this.requestedPage = 1;
+      this.focusAfterRender = { kind: 'page' };
+      return;
+    }
+    const input = this.invalidPowerLimit === 'minimum' ? this.minimumPowerInput : this.maximumPowerInput;
+    input?.nativeElement.focus();
+  }
+  onClearPowerRange(): void {
+    this.minimumPower = '';
+    this.maximumPower = '';
+    this.appliedPowerRange = null;
+    this.powerFilterError = '';
+    this.invalidPowerLimit = null;
+    this.requestedPage = 1;
+    this.focusAfterRender = { kind: 'page' };
+  }
+  private matchesPowerRange(character: Character): boolean {
+    const range = this.appliedPowerRange;
+    return !range || ((range.minimum === null || character.power >= range.minimum)
+      && (range.maximum === null || character.power <= range.maximum));
+  }
   get listView(): { characters: Character[]; total: number; matches: number; page: number; pages: number; pageOptions: number[]; first: number; last: number } {
     const matches = this.filteredCharacters;
     const pages = Math.max(1, Math.ceil(matches.length / this.pageSize));
@@ -109,7 +156,7 @@ export class MainPageComponent implements AfterViewChecked, OnDestroy {
   get characters(): Character[] { return this.dbzService.characters; }
   get filteredCharacters(): Character[] {
     const matchesName = createCharacterNameMatcher(this.query);
-    const characters = this.characters.filter(c => matchesName(c.name));
+    const characters = this.characters.filter(c => matchesName(c.name) && this.matchesPowerRange(c));
     switch (this.sortBy) {
       case 'name-asc': return characters.sort((a, b) => this.nameOrder.compare(a.name, b.name));
       case 'name-desc': return characters.sort((a, b) => this.nameOrder.compare(b.name, a.name));
@@ -156,8 +203,8 @@ export class MainPageComponent implements AfterViewChecked, OnDestroy {
     if (!restored) return;
     this.message = 'Se restauró ' + restored.name + '.';
     this.returnToCharacter(restored.id);
-    if (!createCharacterNameMatcher(this.query)(restored.name)) {
-      this.message += ' Cambia la búsqueda para verlo en el listado.';
+    if (!createCharacterNameMatcher(this.query)(restored.name) || !this.matchesPowerRange(restored)) {
+      this.message += ' Cambia la búsqueda o el rango de poder para verlo en el listado.';
     }
   }
   onNewCharacter(c: Character): void {

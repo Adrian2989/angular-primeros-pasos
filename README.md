@@ -22,16 +22,23 @@ antes de un despliegue público, planifica la actualización de Angular y Node a
   Los mismos criterios se aplican al formulario, al almacenamiento y a las importaciones.
 - Buscar no distingue mayúsculas ni tildes y admite varias palabras en cualquier orden:
   `rio jose` encuentra `José del Río`. Cada palabra debe aparecer en el nombre y puede
-  coincidir con una parte de él. Los espacios repetidos se ignoran; la búsqueda vacía muestra
-  todo el equipo. La letra `ñ` sigue siendo distinta de `n`. Los nombres guardados no se modifican.
+  coincidir con una parte de él. Los espacios repetidos se ignoran; la búsqueda vacía no limita
+  por nombre. La letra `ñ` sigue siendo distinta de `n`. Los nombres guardados no se modifican.
   Estas reglas se aplican también al volver a un personaje después de editarlo o recuperarlo.
+- **Filtrar por poder** permite aplicar límites mínimo y máximo incluidos. Puedes dejar uno
+  vacío o usar ambos iguales para un poder exacto. Solo admite enteros de 0 a 9007199254740991.
+  **Aplicar rango** combina el rango con la búsqueda y la ordenación sobre todo el equipo y vuelve
+  a la primera página. Escribir en los campos no cambia el rango aplicado; si hay un error, se
+  conserva el filtro anterior y se enfoca el límite que necesita corrección.
+  **Quitar filtro de poder** limpia solo el rango y sus campos, conservando la búsqueda, el orden
+  y el borrador del personaje. El rango no se guarda al recargar ni limita la copia JSON del equipo.
 - El listado muestra hasta 20 personajes por página. **Anterior** y **Siguiente** permiten
   recorrer todos los resultados. **Primera**, **Última** e **Ir a página** permiten saltar
   directamente sin recorrer páginas intermedias, con un contador de rango y página.
   Estos controles aparecen cuando hay varias páginas y el foco pasa al resumen tras navegar.
   Conservan la búsqueda, el orden y el borrador del formulario. Buscar u ordenar vuelve
   a la primera página y se aplica al equipo completo. Al editar o recuperar un personaje se
-  muestra su página si coincide con la búsqueda. Eliminar el último personaje de una página
+  muestra su página si coincide con la búsqueda y el rango de poder. Eliminar el último personaje de una página
   vacía vuelve a la página anterior. La página seleccionada no se guarda al recargar.
   Las copias de seguridad incluyen todo el equipo, no solo la página visible.
 - **Ordenar por** permite ver el listado por nombre (A a Z o Z a A), por poder
