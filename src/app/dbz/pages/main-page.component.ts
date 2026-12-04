@@ -45,10 +45,17 @@ export class MainPageComponent implements AfterViewChecked, OnDestroy {
     event.preventDefault();
     event.returnValue = '';
   }
-  private confirmDiscardDraft(): boolean {
-    if (!this.characterForm?.hasUnsavedChanges) return true;
-    const discard = window.confirm('Hay cambios sin guardar en el formulario. ¿Quieres descartarlos y continuar?');
-    if (!discard) this.focusAfterRender = { kind: 'form' };
+  private confirmDiscardChanges(includePendingTeam = false): boolean {
+    const hasDraft = !!this.characterForm?.hasUnsavedChanges;
+    const hasPendingTeam = includePendingTeam && this.hasPendingSave;
+    if (!hasDraft && !hasPendingTeam) return true;
+    const warning = hasPendingTeam
+      ? 'Hay cambios del equipo que solo están en esta sesión.'
+        + (hasDraft ? ' También hay un borrador sin guardar en el formulario.' : '')
+        + ' Cargar la versión guardada descartará estos cambios. Puedes cancelar y descargar una copia JSON del equipo antes de continuar. ¿Quieres descartarlos y cargar la versión guardada?'
+      : 'Hay cambios sin guardar en el formulario. ¿Quieres descartarlos y continuar?';
+    const discard = window.confirm(warning);
+    if (!discard) this.focusAfterRender = hasDraft ? { kind: 'form' } : { kind: 'page' };
     return discard;
   }
   onEditCharacter(character: Character): void {
@@ -56,12 +63,12 @@ export class MainPageComponent implements AfterViewChecked, OnDestroy {
       this.focusAfterRender = { kind: 'form' };
       return;
     }
-    if (!this.confirmDiscardDraft()) return;
+    if (!this.confirmDiscardChanges()) return;
     this.selectedCharacter = { ...character };
     this.focusAfterRender = { kind: 'form' };
   }
   onCancelEditing(): void {
-    if (!this.confirmDiscardDraft()) return;
+    if (!this.confirmDiscardChanges()) return;
     this.returnToCharacter(this.selectedCharacter?.id);
     this.selectedCharacter = null;
   }
@@ -127,7 +134,7 @@ export class MainPageComponent implements AfterViewChecked, OnDestroy {
     this.dbzService.checkForExternalChanges();
   }
   onReloadStoredCharacters(): void {
-    if (!this.confirmDiscardDraft()) return;
+    if (!this.confirmDiscardChanges(true)) return;
     if (!this.dbzService.reloadFromStorage()) return;
     this.selectedCharacter = null;
     this.saveVersion++;
@@ -137,7 +144,7 @@ export class MainPageComponent implements AfterViewChecked, OnDestroy {
   }
   get undoCount(): number { return this.dbzService.undoCount; }
   onDeleteCharacter(id: string): void {
-    if (this.selectedCharacter?.id === id && !this.confirmDiscardDraft()) return;
+    if (this.selectedCharacter?.id === id && !this.confirmDiscardChanges()) return;
     if (!this.dbzService.deleteCharacterById(id)) return;
     this.requestedPage = this.listView.page;
     this.focusAfterRender = { kind: 'page' };
