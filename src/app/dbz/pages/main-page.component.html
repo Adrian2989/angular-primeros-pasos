@@ -18,9 +18,9 @@
     <section class="col-12 col-lg-7" aria-labelledby="list-heading">
       <h2 id="list-heading">Tu equipo</h2>
       <label for="character-search">Buscar por nombre</label>
-      <input #searchInput id="character-search" class="form-control mb-2" type="search" [(ngModel)]="query">
+      <input #searchInput id="character-search" class="form-control mb-2" type="search" [ngModel]="query" (ngModelChange)="onQueryChange($event)">
       <label for="character-sort">Ordenar por</label>
-      <select id="character-sort" class="form-select mb-2" [(ngModel)]="sortBy" aria-describedby="sort-help">
+      <select id="character-sort" class="form-select mb-2" [ngModel]="sortBy" (ngModelChange)="onSortChange($event)" aria-describedby="sort-help">
         <option value="original">Orden original</option>
         <option value="name-asc">Nombre: A a Z</option>
         <option value="name-desc">Nombre: Z a A</option>
@@ -28,9 +28,21 @@
         <option value="power-asc">Poder: menor a mayor</option>
       </select>
       <p id="sort-help" class="text-muted">La ordenación cambia la vista, no el orden de tus datos guardados.</p>
-      <p class="text-muted">{{ filteredCharacters.length }} de {{ characters.length }} personajes</p>
-      <dbz-list [characterList]="filteredCharacters" [deletingDisabled]="storageConflict" (onDelete)="onDeleteCharacter($event)"
-        (onEdit)="onEditCharacter($event)"></dbz-list>
+      <ng-container *ngIf="listView as view">
+        <p #pageSummary id="page-summary" tabindex="-1" class="text-muted" role="status" aria-live="polite">
+          Mostrando {{ view.first }} a {{ view.last }} de {{ view.matches }} resultados ({{ view.total }} personajes en el equipo).
+          Página {{ view.page }} de {{ view.pages }}.
+        </p>
+        <dbz-list [characterList]="view.characters" [deletingDisabled]="storageConflict" (onDelete)="onDeleteCharacter($event)"
+          (onEdit)="onEditCharacter($event)"></dbz-list>
+        <nav *ngIf="view.pages > 1" class="d-flex gap-2 align-items-center mt-3" aria-label="Páginas de personajes">
+          <button id="previous-page" type="button" class="btn btn-outline-primary" [disabled]="view.page === 1"
+            (click)="goToPage(view.page - 1)">Anterior</button>
+          <span>Página {{ view.page }} de {{ view.pages }}</span>
+          <button id="next-page" type="button" class="btn btn-outline-primary" [disabled]="view.page === view.pages"
+            (click)="goToPage(view.page + 1)">Siguiente</button>
+        </nav>
+      </ng-container>
     </section>
     <section class="col-12 col-lg-5">
       <dbz-add-character [selectedCharacter]="selectedCharacter" [saveVersion]="saveVersion" [savingDisabled]="storageConflict" (onNewCharacter)="onNewCharacter($event)"

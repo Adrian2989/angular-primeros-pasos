@@ -2,6 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { DbzModule } from '../dbz.module';
 import { CHARACTER_STORAGE_KEY, DbzService } from '../services/dbz.service';
 import { MainPageComponent } from './main-page.component';
+import { CharacterBackupService } from '../services/character-backup.service';
 
 describe('Character manager user flows', () => {
   let fixture: ComponentFixture<MainPageComponent>;
@@ -37,6 +38,20 @@ describe('Character manager user flows', () => {
   }
   function names(): (string | null)[] {
     return Array.from(root.querySelectorAll('dbz-list li strong')).map(element => element.textContent);
+  }
+  function seedTeam(count: number): void {
+    const service = TestBed.inject(DbzService);
+    service.characters.forEach(character => service.deleteCharacterById(character.id!));
+    if (count) service.addCharacters(Array.from({ length: count }, (_, index) => ({
+      name: 'Personaje ' + String(index + 1).padStart(3, '0'), power: index + 1
+    })));
+    fixture.detectChanges();
+  }
+  async function page(direction: 'next' | 'previous'): Promise<void> {
+    (root.querySelector('#' + direction + '-page') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
   }
   it('adds, searches, edits and deletes through the rendered controls', async () => {
     await input('#character-name', 'Bulma');
@@ -299,5 +314,114 @@ describe('Character manager user flows', () => {
     fixture.detectChanges();
     await fixture.whenStable();
     expect(document.activeElement).toBe(root.querySelector('#character-search'));
+  });
+
+  it('visits all pages without gaps, duplicate rows or changes to saved data', async () => {
+    seedTeam(41);
+    const stored = localStorage.getItem(CHARACTER_STORAGE_KEY);
+    expect(names().length).toBe(20);
+    expect((root.querySelector('#previous-page') as HTMLButtonElement).disabled).toBeTrue();
+    expect(root.querySelector('#page-summary')?.textContent).toContain('Mostrando 1 a 20 de 41');
+    const visited = [...names()];
+    await page('next');
+    visited.push(...names());
+    expect(root.querySelector('#page-summary')?.textContent).toContain('Mostrando 21 a 40 de 41');
+    expect(document.activeElement).toBe(root.querySelector('#page-summary'));
+    await page('next');
+    visited.push(...names());
+    expect(names()).toEqual(['Personaje 041']);
+    expect((root.querySelector('#next-page') as HTMLButtonElement).disabled).toBeTrue();
+    expect(visited.length).toBe(41);
+    expect(new Set(visited).size).toBe(41);
+    await page('previous');
+    expect(names()[0]).toBe('Personaje 021');
+    expect(localStorage.getItem(CHARACTER_STORAGE_KEY)).toBe(stored);
+  });
+
+  it('searches and sorts the whole team and resets the current page', async () => {
+    seedTeam(41);
+    await page('next');
+    await page('next');
+    await input('#character-search', 'Personaje 001');
+    expect(names()).toEqual(['Personaje 001']);
+    expect(root.querySelector('#next-page')).toBeNull();
+    await input('#character-search', '');
+    expect(names()[0]).toBe('Personaje 001');
+    await page('next');
+    await sort('power-desc');
+    expect(names()[0]).toBe('Personaje 041');
+    expect(fixture.componentInstance.listView.page).toBe(1);
+    await input('#character-search', 'missing');
+    expect(names()).toEqual([]);
+    expect(root.querySelector('#page-summary')?.textContent).toContain('Mostrando 0 a 0 de 0');
+  });
+
+  it('returns to the previous page after deleting its last row and reveals an undone deletion', async () => {
+    seedTeam(41);
+    await page('next');
+    await page('next');
+    (root.querySelector('[aria-label="Eliminar a Personaje 041"]') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(fixture.componentInstance.listView.page).toBe(2);
+    expect(names().length).toBe(20);
+    expect(names()[0]).toBe('Personaje 021');
+    const undo = Array.from(root.querySelectorAll('button')).find(button => button.textContent?.includes('Deshacer última eliminación'))!;
+    undo.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(fixture.componentInstance.listView.page).toBe(3);
+    expect(names()).toEqual(['Personaje 041']);
+    expect(document.activeElement).toBe(root.querySelector('[aria-label="Editar a Personaje 041"]'));
+    expect(new DbzService().characters.length).toBe(41);
+  });
+
+  it('reveals the edited character on its new page after sorting and restores focus', async () => {
+    seedTeam(41);
+    await sort('name-asc');
+    (root.querySelector('[aria-label="Editar a Personaje 001"]') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    await input('#character-name', 'Zeta');
+    await submit();
+    expect(fixture.componentInstance.listView.page).toBe(3);
+    expect(names()).toEqual(['Zeta']);
+    expect(document.activeElement).toBe(root.querySelector('[aria-label="Editar a Zeta"]'));
+    (root.querySelector('[aria-label="Editar a Zeta"]') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.componentInstance.goToPage(1);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const cancel = Array.from(root.querySelectorAll('button')).find(button => button.textContent?.trim() === 'Cancelar')!;
+    cancel.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(fixture.componentInstance.listView.page).toBe(3);
+    expect(document.activeElement).toBe(root.querySelector('[aria-label="Editar a Zeta"]'));
+  });
+
+  it('exports the entire collection while only rendering one page', async () => {
+    seedTeam(41);
+    await page('next');
+    expect(names().length).toBe(20);
+    const backup = JSON.parse(TestBed.inject(CharacterBackupService).serialize());
+    expect(backup.characters.length).toBe(41);
+    expect(backup.characters[0].name).toBe('Personaje 001');
+    expect(backup.characters[40].name).toBe('Personaje 041');
+  });
+
+  it('handles empty teams, exact page sizes and invalid navigation requests', () => {
+    seedTeam(0);
+    expect(names()).toEqual([]);
+    expect(root.querySelector('nav[aria-label="Páginas de personajes"]')).toBeNull();
+    expect(fixture.componentInstance.listView.page).toBe(1);
+    expect(fixture.componentInstance.listView.first).toBe(0);
+    seedTeam(20);
+    for (const value of [NaN, Infinity, 1.5, -10, 9999]) fixture.componentInstance.goToPage(value);
+    fixture.detectChanges();
+    expect(names().length).toBe(20);
+    expect(fixture.componentInstance.listView.page).toBe(1);
+    expect(root.querySelector('#next-page')).toBeNull();
   });
 });

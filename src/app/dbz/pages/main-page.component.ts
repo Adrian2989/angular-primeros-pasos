@@ -13,10 +13,13 @@ export class MainPageComponent implements AfterViewChecked, OnDestroy {
   public selectedCharacter: Character | null = null;
   public message = '';
   public saveVersion = 0;
+  public readonly pageSize = 20;
+  private requestedPage = 1;
   @ViewChild(AddCharacterComponent) characterForm?: AddCharacterComponent;
   @ViewChild(ListComponent) characterList?: ListComponent;
   @ViewChild('searchInput') searchInput?: ElementRef<HTMLInputElement>;
-  private focusAfterRender: { kind: 'form' } | { kind: 'list'; id?: string } | null = null;
+  @ViewChild('pageSummary') pageSummary?: ElementRef<HTMLParagraphElement>;
+  private focusAfterRender: { kind: 'form' } | { kind: 'page' } | { kind: 'list'; id?: string } | null = null;
   private focusRequest = 0;
   private destroyed = false;
   private readonly nameOrder = new Intl.Collator('es', { sensitivity: 'base', numeric: true });
@@ -30,6 +33,7 @@ export class MainPageComponent implements AfterViewChecked, OnDestroy {
     Promise.resolve().then(() => {
       if (this.destroyed || request !== this.focusRequest) return;
       if (target.kind === 'form') this.characterForm?.focusName();
+      else if (target.kind === 'page') this.pageSummary?.nativeElement.focus();
       else if (!this.characterList?.focusEditButton(target.id)) this.searchInput?.nativeElement.focus();
     });
   }
@@ -39,8 +43,41 @@ export class MainPageComponent implements AfterViewChecked, OnDestroy {
     this.focusAfterRender = { kind: 'form' };
   }
   onCancelEditing(): void {
-    this.focusAfterRender = { kind: 'list', id: this.selectedCharacter?.id };
+    this.returnToCharacter(this.selectedCharacter?.id);
     this.selectedCharacter = null;
+  }
+  onQueryChange(query: string): void {
+    this.query = query;
+    this.requestedPage = 1;
+  }
+  onSortChange(sort: CharacterSort): void {
+    this.sortBy = sort;
+    this.requestedPage = 1;
+  }
+  get listView(): { characters: Character[]; total: number; matches: number; page: number; pages: number; first: number; last: number } {
+    const matches = this.filteredCharacters;
+    const pages = Math.max(1, Math.ceil(matches.length / this.pageSize));
+    const page = Math.min(this.requestedPage, pages);
+    const offset = (page - 1) * this.pageSize;
+    return {
+      characters: matches.slice(offset, offset + this.pageSize),
+      total: this.characters.length,
+      matches: matches.length,
+      page,
+      pages,
+      first: matches.length ? offset + 1 : 0,
+      last: Math.min(offset + this.pageSize, matches.length)
+    };
+  }
+  goToPage(page: number): void {
+    if (!Number.isSafeInteger(page)) return;
+    this.requestedPage = Math.max(1, Math.min(page, this.listView.pages));
+    this.focusAfterRender = { kind: 'page' };
+  }
+  private returnToCharacter(id?: string): void {
+    const index = this.filteredCharacters.findIndex(character => character.id === id);
+    if (index >= 0) this.requestedPage = Math.floor(index / this.pageSize) + 1;
+    this.focusAfterRender = { kind: 'list', id };
   }
   get characters(): Character[] { return this.dbzService.characters; }
   get filteredCharacters(): Character[] {
@@ -67,12 +104,15 @@ export class MainPageComponent implements AfterViewChecked, OnDestroy {
     if (!this.dbzService.reloadFromStorage()) return;
     this.selectedCharacter = null;
     this.saveVersion++;
+    this.requestedPage = 1;
     this.focusAfterRender = { kind: 'list' };
     this.message = 'Se cargó la versión guardada. El formulario y el historial de eliminaciones se reiniciaron.';
   }
   get undoCount(): number { return this.dbzService.undoCount; }
   onDeleteCharacter(id: string): void {
     if (!this.dbzService.deleteCharacterById(id)) return;
+    this.requestedPage = this.listView.page;
+    this.focusAfterRender = { kind: 'page' };
     if (this.selectedCharacter?.id === id) this.selectedCharacter = null;
     this.message = 'Personaje eliminado. Puedes recuperarlo con Deshacer última eliminación.';
   }
@@ -80,6 +120,7 @@ export class MainPageComponent implements AfterViewChecked, OnDestroy {
     const restored = this.dbzService.undoLastDeletion();
     if (!restored) return;
     this.message = 'Se restauró ' + restored.name + '.';
+    this.returnToCharacter(restored.id);
     if (this.query.trim() && !restored.name.toLocaleLowerCase('es').includes(this.query.trim().toLocaleLowerCase('es'))) {
       this.message += ' Cambia la búsqueda para verlo en el listado.';
     }
@@ -94,7 +135,7 @@ export class MainPageComponent implements AfterViewChecked, OnDestroy {
     if (this.dbzService.updateCharacter(c)) {
       this.selectedCharacter = null;
       this.saveVersion++;
-      this.focusAfterRender = { kind: 'list', id: c.id };
+      this.returnToCharacter(c.id);
       this.message = 'Cambios guardados.';
     }
   }
