@@ -4,7 +4,7 @@
     class="list-group-item d-flex flex-wrap gap-2 justify-content-between align-items-center">
     <div><strong>{{ character.name }}</strong><br><span>Poder: {{ character.power | number:'1.0-0' }}</span></div>
     <div class="d-flex gap-2">
-      <button type="button" class="btn btn-outline-primary" [attr.aria-label]="'Editar a ' + character.name"
+      <button #editButton type="button" class="btn btn-outline-primary" [attr.aria-label]="'Editar a ' + character.name"
         (click)="onEdit.emit(character)">Editar</button>
       <button type="button" class="btn btn-outline-danger" [disabled]="deletingDisabled" [attr.aria-label]="'Eliminar a ' + character.name"
         (click)="onDeleteCharacter(character.id)">Eliminar</button>

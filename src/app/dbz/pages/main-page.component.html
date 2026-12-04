@@ -18,7 +18,7 @@
     <section class="col-12 col-lg-7" aria-labelledby="list-heading">
       <h2 id="list-heading">Tu equipo</h2>
       <label for="character-search">Buscar por nombre</label>
-      <input id="character-search" class="form-control mb-2" type="search" [(ngModel)]="query">
+      <input #searchInput id="character-search" class="form-control mb-2" type="search" [(ngModel)]="query">
       <label for="character-sort">Ordenar por</label>
       <select id="character-sort" class="form-select mb-2" [(ngModel)]="sortBy" aria-describedby="sort-help">
         <option value="original">Orden original</option>
@@ -30,11 +30,11 @@
       <p id="sort-help" class="text-muted">La ordenación cambia la vista, no el orden de tus datos guardados.</p>
       <p class="text-muted">{{ filteredCharacters.length }} de {{ characters.length }} personajes</p>
       <dbz-list [characterList]="filteredCharacters" [deletingDisabled]="storageConflict" (onDelete)="onDeleteCharacter($event)"
-        (onEdit)="selectedCharacter = $event"></dbz-list>
+        (onEdit)="onEditCharacter($event)"></dbz-list>
     </section>
     <section class="col-12 col-lg-5">
       <dbz-add-character [selectedCharacter]="selectedCharacter" [saveVersion]="saveVersion" [savingDisabled]="storageConflict" (onNewCharacter)="onNewCharacter($event)"
-        (onUpdateCharacter)="onUpdateCharacter($event)" (onCancel)="selectedCharacter = null"></dbz-add-character>
+        (onUpdateCharacter)="onUpdateCharacter($event)" (onCancel)="onCancelEditing()"></dbz-add-character>
     </section>
   </div>
   <dbz-backup [importDisabled]="storageConflict"></dbz-backup>

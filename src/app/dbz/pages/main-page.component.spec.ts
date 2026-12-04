@@ -226,4 +226,78 @@ describe('Character manager user flows', () => {
     expect(fixture.componentInstance.selectedCharacter?.name).toBe('Goku');
     expect(new DbzService().characters.find(c => c.name === 'Goku')?.power).toBe(9500);
   });
+
+  it('moves focus into an edit form without stealing it during later renders', async () => {
+    document.body.appendChild(root);
+    const edit = root.querySelector('[aria-label="Editar a Goku"]') as HTMLButtonElement;
+    edit.focus();
+    edit.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(document.activeElement).toBe(root.querySelector('#character-name'));
+    const power = root.querySelector('#character-power') as HTMLInputElement;
+    power.focus();
+    await input('#character-power', '123');
+    fixture.detectChanges();
+    expect(document.activeElement).toBe(power);
+  });
+
+  it('returns focus to the same character after cancelling in a reordered list', async () => {
+    document.body.appendChild(root);
+    (root.querySelector('[aria-label="Editar a Goku"]') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    await input('#character-name', 'Unsubmitted name');
+    await sort('name-desc');
+    const cancel = Array.from(root.querySelectorAll('button')).find(b => b.textContent?.trim() === 'Cancelar')!;
+    cancel.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(document.activeElement).toBe(root.querySelector('[aria-label="Editar a Goku"]'));
+    expect(names()).toEqual(['Vegeta', 'Krillin', 'Goku']);
+  });
+
+  it('returns focus by identity after a successful rename changes the sort order', async () => {
+    document.body.appendChild(root);
+    await sort('name-asc');
+    (root.querySelector('[aria-label="Editar a Goku"]') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    await input('#character-name', 'Z Goku');
+    await submit();
+    expect(names()).toEqual(['Krillin', 'Vegeta', 'Z Goku']);
+    expect(document.activeElement).toBe(root.querySelector('[aria-label="Editar a Z Goku"]'));
+  });
+
+  it('focuses search when a saved rename no longer matches the filter', async () => {
+    document.body.appendChild(root);
+    await input('#character-search', 'Goku');
+    (root.querySelector('[aria-label="Editar a Goku"]') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    await input('#character-name', 'Kakarot');
+    await submit();
+    expect(names()).toEqual([]);
+    expect(document.activeElement).toBe(root.querySelector('#character-search'));
+  });
+
+  it('keeps focus in a rejected edit and returns to search on explicit reload', async () => {
+    document.body.appendChild(root);
+    (root.querySelector('[aria-label="Editar a Goku"]') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const power = root.querySelector('#character-power') as HTMLInputElement;
+    power.focus();
+    await input('#character-power', '999');
+    new DbzService().addCharacter({ name: 'Bulma', power: 0 });
+    await submit();
+    expect(document.activeElement).toBe(power);
+    expect(power.value).toBe('999');
+    const reload = root.querySelector('#reload-stored-characters') as HTMLButtonElement;
+    reload.focus();
+    reload.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(document.activeElement).toBe(root.querySelector('#character-search'));
+  });
 });
