@@ -65,4 +65,33 @@ describe('Character manager user flows', () => {
     expect(fixture.componentInstance.characters.some(c => c.name === 'Goku')).toBeTrue();
     expect((root.querySelector('#character-name') as HTMLInputElement).value).toBe('');
   });
+
+  it('enables undo after deletion and restores the rendered list', () => {
+    const undo = Array.from(root.querySelectorAll('button')).find(b => b.textContent?.includes('Deshacer última eliminación'))!;
+    expect(undo.disabled).toBeTrue();
+    (root.querySelector('[aria-label="Eliminar a Goku"]') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    expect(root.querySelectorAll('dbz-list li').length).toBe(2);
+    expect(undo.disabled).toBeFalse();
+    undo.click();
+    fixture.detectChanges();
+    const rows = root.querySelectorAll('dbz-list li');
+    expect(rows.length).toBe(3);
+    expect(rows[1].textContent).toContain('Goku');
+    expect(undo.disabled).toBeTrue();
+    expect(root.querySelector('[role="status"]')?.textContent).toContain('Se restauró Goku.');
+  });
+
+  it('explains when a restored character is hidden by the current search', async () => {
+    (root.querySelector('[aria-label="Eliminar a Goku"]') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    await input('#character-search', 'Vegeta');
+    const undo = Array.from(root.querySelectorAll('button')).find(b => b.textContent?.includes('Deshacer última eliminación'))!;
+    undo.click();
+    fixture.detectChanges();
+    expect(root.querySelectorAll('dbz-list li').length).toBe(1);
+    expect(root.querySelector('[role="status"]')?.textContent).toContain('Cambia la búsqueda');
+    await input('#character-search', '');
+    expect(root.querySelectorAll('dbz-list li').length).toBe(3);
+  });
 });

@@ -14,10 +14,19 @@ export class MainPageComponent {
     return this.characters.filter(c => c.name.toLocaleLowerCase('es').includes(query));
   }
   get storageWarning(): string { return this.dbzService.storageWarning; }
+  get undoCount(): number { return this.dbzService.undoCount; }
   onDeleteCharacter(id: string): void {
-    this.dbzService.deleteCharacterById(id);
+    if (!this.dbzService.deleteCharacterById(id)) return;
     if (this.selectedCharacter?.id === id) this.selectedCharacter = null;
-    this.message = 'Personaje eliminado.';
+    this.message = 'Personaje eliminado. Puedes recuperarlo con Deshacer última eliminación.';
+  }
+  onUndoDeletion(): void {
+    const restored = this.dbzService.undoLastDeletion();
+    if (!restored) return;
+    this.message = 'Se restauró ' + restored.name + '.';
+    if (this.query.trim() && !restored.name.toLocaleLowerCase('es').includes(this.query.trim().toLocaleLowerCase('es'))) {
+      this.message += ' Cambia la búsqueda para verlo en el listado.';
+    }
   }
   onNewCharacter(c: Character): void {
     if (this.dbzService.addCharacter(c)) this.message = 'Personaje agregado.';

@@ -1,4 +1,4 @@
-import { CHARACTER_STORAGE_KEY, DbzService } from './dbz.service';
+import { CHARACTER_STORAGE_KEY, DbzService, MAX_UNDO_DELETIONS } from './dbz.service';
 
 describe('DbzService persistence and validation', () => {
   beforeEach(() => localStorage.removeItem(CHARACTER_STORAGE_KEY));
@@ -59,5 +59,67 @@ describe('DbzService persistence and validation', () => {
     const service = new DbzService();
     service.characters[0].name = 'Changed outside service';
     expect(service.characters[0].name).toBe('Krillin');
+  });
+
+  it('restores consecutive deletions in reverse order with original data and positions', () => {
+    const service = new DbzService();
+    const original = service.characters;
+    service.deleteCharacterById(original[1].id!);
+    service.deleteCharacterById(original[0].id!);
+    expect(service.undoCount).toBe(2);
+    expect(service.undoLastDeletion()).toEqual(original[0]);
+    expect(service.characters).toEqual([original[0], original[2]]);
+    expect(service.undoLastDeletion()).toEqual(original[1]);
+    expect(new DbzService().characters).toEqual(original);
+    expect(service.undoCount).toBe(0);
+    expect(service.undoLastDeletion()).toBeNull();
+  });
+
+  it('preserves later additions and edits when undoing a deletion', () => {
+    const service = new DbzService();
+    const original = service.characters;
+    service.deleteCharacterById(original[1].id!);
+    service.updateCharacter({ ...original[0], power: 42 });
+    service.addCharacters([{ name: 'Bulma', power: 0 }, { name: 'Trunks', power: 100 }]);
+    const restored = service.undoLastDeletion()!;
+    expect(service.characters.map(c => c.name)).toEqual(['Krillin', 'Goku', 'Vegeta', 'Bulma', 'Trunks']);
+    expect(service.characters[0].power).toBe(42);
+    restored.name = 'External mutation';
+    expect(service.characters[1]).toEqual(original[1]);
+  });
+
+  it('does not change history or storage when deleting a missing character', () => {
+    const service = new DbzService();
+    const save = spyOn(Storage.prototype, 'setItem').and.callThrough();
+    expect(service.deleteCharacterById('missing')).toBeFalse();
+    expect(service.undoCount).toBe(0);
+    expect(save).not.toHaveBeenCalled();
+    const id = service.characters[0].id!;
+    service.deleteCharacterById(id);
+    expect(service.deleteCharacterById(id)).toBeFalse();
+    expect(service.undoCount).toBe(1);
+  });
+
+  it('bounds the deletion history and does not persist it across reloads', () => {
+    const service = new DbzService();
+    service.addCharacters(Array.from({ length: MAX_UNDO_DELETIONS + 1 }, (_, i) => ({ name: 'Character ' + i, power: i })));
+    const added = service.characters.slice(3);
+    added.forEach(c => service.deleteCharacterById(c.id!));
+    expect(service.undoCount).toBe(MAX_UNDO_DELETIONS);
+    for (let i = 0; i < MAX_UNDO_DELETIONS; i++) expect(service.undoLastDeletion()).not.toBeNull();
+    expect(service.undoLastDeletion()).toBeNull();
+    expect(service.characters.some(c => c.id === added[0].id)).toBeFalse();
+    service.deleteCharacterById(service.characters[0].id!);
+    expect(new DbzService().undoCount).toBe(0);
+  });
+
+  it('recovers in memory and warns if storage fails while undoing', () => {
+    const service = new DbzService();
+    const original = service.characters;
+    service.deleteCharacterById(original[0].id!);
+    spyOn(Storage.prototype, 'setItem').and.throwError('Storage unavailable');
+    expect(service.undoLastDeletion()).toEqual(original[0]);
+    expect(service.characters).toEqual(original);
+    expect(service.storageWarning).toContain('sesión');
   });
 });
