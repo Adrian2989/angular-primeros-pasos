@@ -40,7 +40,7 @@ export class MainPageComponent implements AfterViewChecked, OnDestroy {
   ngOnDestroy(): void { this.destroyed = true; }
   @HostListener('window:beforeunload', ['$event'])
   onBeforeUnload(event: BeforeUnloadEvent): void {
-    if (!this.characterForm?.hasUnsavedChanges) return;
+    if (!this.characterForm?.hasUnsavedChanges && !this.hasPendingSave) return;
     event.preventDefault();
     event.returnValue = '';
   }
@@ -110,6 +110,12 @@ export class MainPageComponent implements AfterViewChecked, OnDestroy {
     }
   }
   get storageWarning(): string { return this.dbzService.storageWarning; }
+  get hasPendingSave(): boolean { return this.dbzService.hasPendingSave; }
+  onRetrySave(): void {
+    this.message = this.dbzService.retrySave()
+      ? 'El equipo pendiente se guardó en este navegador.'
+      : 'No se pudo guardar el equipo pendiente. Revisa el aviso de almacenamiento.';
+  }
   get storageConflict(): boolean { return this.dbzService.storageConflict; }
   @HostListener('window:storage', ['$event'])
   onStorageChange(event: StorageEvent): void {

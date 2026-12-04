@@ -2,6 +2,11 @@
   <header class="mb-4"><p class="text-muted mb-1">Laboratorio de Angular</p><h1>DBZ · Personajes</h1>
     <p>Organiza tu equipo. Los personajes se guardan en este navegador.</p></header>
   <p *ngIf="storageWarning" role="alert" class="alert alert-warning">{{ storageWarning }}</p>
+  <div *ngIf="hasPendingSave" class="mb-3">
+    <p id="pending-save-help">Hay cambios del equipo que solo están en esta sesión. Puedes reintentar guardarlos o descargar una copia JSON antes de cerrar.</p>
+    <button id="retry-save" type="button" class="btn btn-outline-primary" [disabled]="storageConflict"
+      aria-describedby="pending-save-help" (click)="onRetrySave()">Reintentar guardado</button>
+  </div>
   <section *ngIf="storageConflict" role="alert" class="alert alert-warning" aria-labelledby="conflict-heading">
     <h2 id="conflict-heading">El equipo guardado cambió en otra pestaña</h2>
     <p>Se pausaron los cambios para evitar sobrescribir esa versión. Puedes descargar una copia de este equipo antes de continuar.</p>
