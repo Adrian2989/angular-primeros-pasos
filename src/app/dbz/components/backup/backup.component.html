@@ -6,7 +6,7 @@
     <label for="backup-file">Abrir una copia</label>
     <input id="backup-file" class="form-control" type="file" accept=".json,application/json"
       aria-describedby="backup-help" (change)="selectFile($event)">
-    <p id="backup-help" class="text-muted">Máximo 1 MiB y 10000 personajes. La importación agrega copias nuevas; no reemplaza ni elimina los personajes actuales. Repetirla crea duplicados.</p>
+    <p id="backup-help" class="text-muted">Máximo 1 MiB y 10000 personajes. La importación agrega personajes; no reemplaza ni elimina los actuales.</p>
   </div>
   <p *ngIf="error" role="alert" class="text-danger">{{ error }}</p>
   <p role="status" aria-live="polite">{{ reading ? 'Leyendo copia…' : message }}</p>
@@ -15,7 +15,16 @@
     <ul><li *ngFor="let character of preview | slice:0:5">{{ character.name }} · Poder: {{ character.power }}</li></ul>
     <p *ngIf="preview.length > 5">Se muestran los primeros 5 personajes.</p>
     <p *ngIf="preview.length === 0">Esta copia está vacía. No hay personajes para agregar.</p>
-    <button type="button" class="btn btn-primary" [disabled]="preview.length === 0 || importDisabled" (click)="confirmImport()">Agregar {{ preview.length }} personajes</button>
+    <div class="form-check mb-2">
+      <input id="skip-backup-duplicates" type="checkbox" class="form-check-input" [(ngModel)]="skipDuplicates" aria-describedby="duplicate-help">
+      <label for="skip-backup-duplicates" class="form-check-label">Omitir duplicados por nombre y poder</label>
+    </div>
+    <p id="duplicate-help">Activado por defecto para cada archivo. Compara el nombre exacto sin espacios al inicio o al final y el poder, tanto con tu equipo como dentro del archivo. Distingue mayúsculas y acentos. Desactívalo si quieres agregar copias repetidas.</p>
+    <ng-container *ngIf="importPlan as plan">
+      <p id="import-summary" role="status" aria-live="polite">Se agregarán {{ plan.characters.length }} personajes; se omitirán {{ plan.skipped }} duplicados.</p>
+      <p *ngIf="preview.length > 0 && plan.characters.length === 0">Todos los personajes de esta copia ya están en tu equipo. No hay personajes nuevos para agregar.</p>
+      <button type="button" class="btn btn-primary" [disabled]="plan.characters.length === 0 || importDisabled" (click)="confirmImport()">Agregar {{ plan.characters.length }} personajes</button>
+    </ng-container>
     <button type="button" class="btn btn-outline-secondary ms-2" (click)="cancel()">Cancelar importación</button>
   </div>
 </section>

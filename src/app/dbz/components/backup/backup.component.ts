@@ -9,6 +9,10 @@ export class BackupComponent implements OnDestroy {
   public error = '';
   public message = '';
   public reading = false;
+  public skipDuplicates = true;
+  get importPlan(): { characters: Character[]; skipped: number } {
+    return this.backup.planImport(this.preview ?? [], this.skipDuplicates);
+  }
   private request = 0;
   constructor(private backup: CharacterBackupService) {}
 
@@ -40,6 +44,7 @@ export class BackupComponent implements OnDestroy {
     const file = input.files?.[0];
     input.value = '';
     const request = ++this.request;
+    this.skipDuplicates = true;
     this.preview = null;
     this.error = '';
     this.message = '';
@@ -65,13 +70,17 @@ export class BackupComponent implements OnDestroy {
 
   confirmImport(): void {
     if (this.importDisabled || !this.preview?.length) return;
-    const count = this.preview.length;
-    if (!this.backup.restore(this.preview)) {
+    // Recompute against the current team, which may have changed since the preview opened.
+    const plan = this.importPlan;
+    const count = plan.characters.length;
+    if (!count) return;
+    if (!this.backup.restore(plan.characters)) {
       this.error = 'No se pudieron importar los personajes.';
       return;
     }
     this.cancel();
     this.message = 'Se agregaron ' + count + ' personajes. Los existentes se conservaron.';
+    if (plan.skipped) this.message += ' Se omitieron ' + plan.skipped + ' duplicados.';
   }
 
   cancel(): void {
