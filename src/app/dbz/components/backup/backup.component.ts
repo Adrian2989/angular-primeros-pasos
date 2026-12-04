@@ -1,9 +1,10 @@
-import { Component, OnDestroy } from '@angular/core';
+import { Component, Input, OnDestroy } from '@angular/core';
 import { Character } from '../../interfaces/character.interface';
 import { CharacterBackupService, MAX_BACKUP_BYTES } from '../../services/character-backup.service';
 
 @Component({ selector: 'dbz-backup', templateUrl: './backup.component.html' })
 export class BackupComponent implements OnDestroy {
+  @Input() importDisabled = false;
   public preview: Character[] | null = null;
   public error = '';
   public message = '';
@@ -63,7 +64,7 @@ export class BackupComponent implements OnDestroy {
   }
 
   confirmImport(): void {
-    if (!this.preview?.length) return;
+    if (this.importDisabled || !this.preview?.length) return;
     const count = this.preview.length;
     if (!this.backup.restore(this.preview)) {
       this.error = 'No se pudieron importar los personajes.';

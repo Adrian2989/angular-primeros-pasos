@@ -93,4 +93,16 @@ describe('Backup file controls', () => {
     tick(1000);
     expect(revoke).toHaveBeenCalledWith('blob:test-backup');
   }));
+
+  it('retains the preview when a late conflict prevents import', async () => {
+    await component.selectFile(event(new File([text], 'team.json')));
+    const otherTab = new DbzService();
+    otherTab.addCharacter({ name: 'Gohan', power: 10 });
+    component.confirmImport();
+    fixture.detectChanges();
+    expect(component.preview?.length).toBe(1);
+    expect(component.error).toContain('No se pudieron importar');
+    expect(new DbzService().characters.some(c => c.name === 'Bulma')).toBeFalse();
+    expect(new DbzService().characters.some(c => c.name === 'Gohan')).toBeTrue();
+  });
 });

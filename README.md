@@ -32,6 +32,22 @@ antes de un despliegue público, planifica la actualización de Angular y Node a
   El historial de recuperación se pierde al recargar o cerrar la página. No existe papelera permanente.
 - Bootstrap se carga desde un CDN y requiere conexión para mostrar sus estilos.
 
+## Cambios en varias pestañas
+
+Si otra pestaña cambia el equipo guardado, la aplicación avisa y pausa las altas,
+ediciones, eliminaciones, importaciones y recuperaciones. Comprueba la versión almacenada
+antes de cada modificación, incluso si todavía no llegó el aviso del navegador.
+El formulario conserva lo escrito cuando un guardado se rechaza.
+
+Puedes descargar una copia del equipo de esta pestaña antes de pulsar **Cargar versión guardada**.
+Ese botón reemplaza la vista por la versión guardada, borra el formulario y reinicia el historial
+de eliminaciones. No mezcla automáticamente cambios. Si otra pestaña borró el almacenamiento,
+se carga un equipo vacío. Si los datos nuevos están dañados, se conserva esta vista y aparece un aviso.
+Si no se puede leer el almacenamiento, se permite seguir trabajando solo en memoria y no se escribe en él.
+
+Esta comprobación detecta versiones desactualizadas; localStorage no ofrece una transacción
+entre pestañas. Dos escrituras exactamente simultáneas aún pueden entrar en conflicto.
+
 ## Copias de seguridad
 
 Pulsa **Descargar copia JSON** para guardar el equipo en un archivo. Para recuperarlo,

@@ -14,6 +14,9 @@ export function isValidCharacter(value: unknown): value is Character {
 @Injectable({ providedIn: 'root' })
 export class DbzService {
   public storageWarning = '';
+  public storageConflict = false;
+  private lastStoredValue: string | null = null;
+  private canPersist = true;
   private items: Character[] = this.load();
   private deletions: { character: Character; index: number }[] = [];
   get characters(): Character[] { return this.items.map(c => ({ ...c })); }
@@ -24,6 +27,7 @@ export class DbzService {
   }
   addCharacters(characters: Character[]): boolean {
     if (!characters.length || !characters.every(isValidCharacter)) return false;
+    if (!this.checkForExternalChanges()) return false;
     const additions = characters.map(c => ({ id: uuid(), name: c.name.trim(), power: c.power }));
     this.items = [...this.items, ...additions];
     this.save();
@@ -31,6 +35,7 @@ export class DbzService {
   }
   updateCharacter(c: Character): boolean {
     if (!isValidCharacter(c) || !this.items.some(item => item.id === c.id)) return false;
+    if (!this.checkForExternalChanges()) return false;
     this.items = this.items.map(item => item.id === c.id
       ? { id: item.id, name: c.name.trim(), power: c.power } : item);
     this.save();
@@ -39,6 +44,7 @@ export class DbzService {
   deleteCharacterById(id: string): boolean {
     const index = this.items.findIndex(c => c.id === id);
     if (index === -1) return false;
+    if (!this.checkForExternalChanges()) return false;
     this.deletions.push({ character: { ...this.items[index] }, index });
     if (this.deletions.length > MAX_UNDO_DELETIONS) this.deletions.shift();
     this.items = this.items.filter(c => c.id !== id);
@@ -46,23 +52,59 @@ export class DbzService {
     return true;
   }
   undoLastDeletion(): Character | null {
+    if (!this.deletions.length || !this.checkForExternalChanges()) return null;
     const deleted = this.deletions.pop();
     if (!deleted) return null;
     this.items.splice(Math.min(deleted.index, this.items.length), 0, { ...deleted.character });
     this.save();
     return { ...deleted.character };
   }
+  checkForExternalChanges(): boolean {
+    if (this.storageConflict) return false;
+    try {
+      const current = localStorage.getItem(CHARACTER_STORAGE_KEY);
+      this.canPersist = true;
+      if (current !== this.lastStoredValue) {
+        this.storageConflict = true;
+        return false;
+      }
+    } catch {
+      this.canPersist = false;
+      this.storageWarning = 'No se puede comprobar el almacenamiento. Los cambios solo estarán en esta sesión.';
+    }
+    return true;
+  }
+  reloadFromStorage(): boolean {
+    try {
+      const stored = localStorage.getItem(CHARACTER_STORAGE_KEY);
+      const latest = stored === null ? [] : this.parseStoredCharacters(stored);
+      this.items = latest;
+      this.lastStoredValue = stored;
+      this.deletions = [];
+      this.storageConflict = false;
+      this.storageWarning = '';
+      this.canPersist = true;
+      return true;
+    } catch {
+      this.storageWarning = 'No se pudo cargar la versión guardada. Conserva una copia de tu equipo antes de cerrar la página.';
+      return false;
+    }
+  }
+  private parseStoredCharacters(stored: string): Character[] {
+    const parsed: unknown = JSON.parse(stored);
+    if (!Array.isArray(parsed) || !parsed.every(item => isValidCharacter(item)
+      && typeof item.id === 'string' && item.id.length > 0)
+      || new Set(parsed.map(item => item.id)).size !== parsed.length) {
+      throw new Error('Invalid saved characters');
+    }
+    return parsed.map(item => ({ id: item.id, name: item.name.trim(), power: item.power }));
+  }
   private load(): Character[] {
     try {
       const stored = localStorage.getItem(CHARACTER_STORAGE_KEY);
+      this.lastStoredValue = stored;
       if (stored !== null) {
-        const parsed: unknown = JSON.parse(stored);
-        if (!Array.isArray(parsed) || !parsed.every(item => isValidCharacter(item)
-          && typeof item.id === 'string' && item.id.length > 0)
-          || new Set(parsed.map(item => item.id)).size !== parsed.length) {
-          throw new Error('Invalid saved characters');
-        }
-        return parsed.map(item => ({ id: item.id, name: item.name.trim(), power: item.power }));
+        return this.parseStoredCharacters(stored);
       }
     } catch {
       this.storageWarning = 'No se pudieron cargar los datos guardados. Se muestran los personajes de ejemplo.';
@@ -74,8 +116,11 @@ export class DbzService {
     ];
   }
   private save(): void {
+    if (!this.canPersist) return;
     try {
-      localStorage.setItem(CHARACTER_STORAGE_KEY, JSON.stringify(this.items));
+      const serialized = JSON.stringify(this.items);
+      localStorage.setItem(CHARACTER_STORAGE_KEY, serialized);
+      this.lastStoredValue = serialized;
       this.storageWarning = '';
     } catch {
       this.storageWarning = 'Los cambios solo están en esta sesión: el navegador no permitió guardarlos.';
