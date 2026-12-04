@@ -78,7 +78,11 @@ El formulario conserva lo escrito cuando un guardado se rechaza.
 
 Puedes descargar una copia del equipo de esta pestaña antes de pulsar **Cargar versión guardada**.
 Ese botón reemplaza la vista por la versión guardada, borra el formulario y reinicia el historial
-de eliminaciones. No mezcla automáticamente cambios. Si otra pestaña borró el almacenamiento,
+de eliminaciones. Si el equipo tiene cambios que solo están en la sesión, pide confirmación
+antes de descartarlos, incluso con el formulario vacío. Si también hay un borrador, un solo aviso
+explica ambas pérdidas. Cancelar conserva el equipo, el borrador y el historial para poder descargar
+una copia del equipo. La copia JSON no incluye el borrador. Confirmar solo los descarta si la carga
+se completa correctamente. No mezcla automáticamente cambios. Si otra pestaña borró el almacenamiento,
 se carga un equipo vacío. Si los datos nuevos están dañados, se conserva esta vista y aparece un aviso.
 Si no se puede leer el almacenamiento, se permite seguir trabajando solo en memoria y no se escribe en él.
 

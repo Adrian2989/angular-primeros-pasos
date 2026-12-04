@@ -223,6 +223,131 @@ describe('Character manager user flows', () => {
     expect(fixture.componentInstance.query).toBe('rio jose');
   });
 
+  function createPendingStorageConflict() {
+    const service = TestBed.inject(DbzService);
+    const write = spyOn(Storage.prototype, 'setItem').and.throwError('Quota exceeded');
+    service.addCharacter({ name: 'Trunks', power: 100 });
+    service.deleteCharacterById(service.characters[0].id!);
+    const team = service.characters;
+    write.and.callThrough();
+    new DbzService().addCharacter({ name: 'Bulma', power: 0 });
+    service.checkForExternalChanges();
+    fixture.detectChanges();
+    return { stored: localStorage.getItem(CHARACTER_STORAGE_KEY), team };
+  }
+
+  it('protects a pending team with a clean form until replacing it is explicitly confirmed', async () => {
+    const { stored, team } = createPendingStorageConflict();
+    const service = TestBed.inject(DbzService);
+    (window.confirm as jasmine.Spy).and.returnValue(false);
+    const reload = root.querySelector('#reload-stored-characters') as HTMLButtonElement;
+    reload.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(window.confirm).toHaveBeenCalledTimes(1);
+    const warning = (window.confirm as jasmine.Spy).calls.mostRecent().args[0];
+    expect(warning).toContain('cambios del equipo');
+    expect(warning).toContain('copia JSON');
+    expect(warning).not.toContain('borrador');
+    expect(service.characters).toEqual(team);
+    expect(service.undoCount).toBe(1);
+    expect(service.hasPendingSave).toBeTrue();
+    expect(service.storageConflict).toBeTrue();
+    expect(localStorage.getItem(CHARACTER_STORAGE_KEY)).toBe(stored);
+    expect(document.activeElement).toBe(root.querySelector('#page-summary'));
+    expect(TestBed.inject(CharacterBackupService).parse(TestBed.inject(CharacterBackupService).serialize()).some(c => c.name === 'Trunks')).toBeTrue();
+    (window.confirm as jasmine.Spy).and.returnValue(true);
+    reload.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(names()).toContain('Bulma');
+    expect(names()).not.toContain('Trunks');
+    expect(service.undoCount).toBe(0);
+    expect(service.hasPendingSave).toBeFalse();
+    expect(service.storageConflict).toBeFalse();
+    expect(localStorage.getItem(CHARACTER_STORAGE_KEY)).toBe(stored);
+  });
+
+  it('uses one warning for both a pending team and an invalid form draft and preserves both on cancel', async () => {
+    const { team } = createPendingStorageConflict();
+    await input('#character-name', 'Borrador de Gohan');
+    await input('#character-power', '0.5');
+    (window.confirm as jasmine.Spy).and.returnValue(false);
+    (root.querySelector('#reload-stored-characters') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(window.confirm).toHaveBeenCalledTimes(1);
+    const warning = (window.confirm as jasmine.Spy).calls.mostRecent().args[0];
+    expect(warning).toContain('cambios del equipo');
+    expect(warning).toContain('borrador sin guardar');
+    expect(TestBed.inject(DbzService).characters).toEqual(team);
+    expect((root.querySelector('#character-name') as HTMLInputElement).value).toBe('Borrador de Gohan');
+    expect((root.querySelector('#character-power') as HTMLInputElement).value).toBe('0.5');
+    expect(document.activeElement).toBe(root.querySelector('#character-name'));
+    (window.confirm as jasmine.Spy).and.returnValue(true);
+    (root.querySelector('#reload-stored-characters') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(window.confirm).toHaveBeenCalledTimes(2);
+    expect(fixture.componentInstance.characterForm?.hasUnsavedChanges).toBeFalse();
+    expect((root.querySelector('#character-name') as HTMLInputElement).value).toBe('');
+    expect(fixture.componentInstance.hasPendingSave).toBeFalse();
+  });
+
+  it('keeps pending data, the form and undo history when an approved reload fails', async () => {
+    const { stored, team } = createPendingStorageConflict();
+    await input('#character-name', 'Borrador pendiente');
+    localStorage.setItem(CHARACTER_STORAGE_KEY, 'broken JSON');
+    const version = fixture.componentInstance.saveVersion;
+    (root.querySelector('#reload-stored-characters') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const service = TestBed.inject(DbzService);
+    expect(window.confirm).toHaveBeenCalledTimes(1);
+    expect(service.characters).toEqual(team);
+    expect(service.hasPendingSave).toBeTrue();
+    expect(service.storageConflict).toBeTrue();
+    expect(service.undoCount).toBe(1);
+    expect(service.storageWarning).toContain('No se pudo cargar');
+    expect(fixture.componentInstance.saveVersion).toBe(version);
+    expect((root.querySelector('#character-name') as HTMLInputElement).value).toBe('Borrador pendiente');
+    localStorage.setItem(CHARACTER_STORAGE_KEY, stored!);
+    (root.querySelector('#reload-stored-characters') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(service.hasPendingSave).toBeFalse();
+    expect(service.undoCount).toBe(0);
+    expect(fixture.componentInstance.characterForm?.hasUnsavedChanges).toBeFalse();
+  });
+
+  it('does not ask to discard a saved team or pending data while merely editing and cancelling a clean form', async () => {
+    const write = spyOn(Storage.prototype, 'setItem').and.throwError('Quota exceeded');
+    const service = TestBed.inject(DbzService);
+    service.addCharacter({ name: 'Trunks', power: 100 });
+    fixture.detectChanges();
+    (root.querySelector('[aria-label="Editar a Goku"]') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const cancel = Array.from(root.querySelectorAll('button')).find(button => button.textContent?.trim() === 'Cancelar')!;
+    cancel.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(window.confirm).not.toHaveBeenCalled();
+    expect(service.hasPendingSave).toBeTrue();
+    write.and.callThrough();
+    (root.querySelector('#retry-save') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    new DbzService().addCharacter({ name: 'Bulma', power: 0 });
+    service.checkForExternalChanges();
+    fixture.detectChanges();
+    (root.querySelector('#reload-stored-characters') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(window.confirm).not.toHaveBeenCalled();
+    expect(names()).toContain('Trunks');
+    expect(names()).toContain('Bulma');
+  });
+
   it('adds, searches, edits and deletes through the rendered controls', async () => {
     await input('#character-name', 'Bulma');
     await input('#character-power', '0');
