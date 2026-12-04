@@ -72,7 +72,7 @@ export class MainPageComponent implements AfterViewChecked, OnDestroy {
     this.sortBy = sort;
     this.requestedPage = 1;
   }
-  get listView(): { characters: Character[]; total: number; matches: number; page: number; pages: number; first: number; last: number } {
+  get listView(): { characters: Character[]; total: number; matches: number; page: number; pages: number; pageOptions: number[]; first: number; last: number } {
     const matches = this.filteredCharacters;
     const pages = Math.max(1, Math.ceil(matches.length / this.pageSize));
     const page = Math.min(this.requestedPage, pages);
@@ -83,6 +83,7 @@ export class MainPageComponent implements AfterViewChecked, OnDestroy {
       matches: matches.length,
       page,
       pages,
+      pageOptions: Array.from({ length: pages }, (_, index) => index + 1),
       first: matches.length ? offset + 1 : 0,
       last: Math.min(offset + this.pageSize, matches.length)
     };

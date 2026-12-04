@@ -54,6 +54,114 @@ describe('Character manager user flows', () => {
     await fixture.whenStable();
     fixture.detectChanges();
   }
+  async function jumpToPage(number: number): Promise<void> {
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const select = root.querySelector('#character-page') as HTMLSelectElement;
+    select.value = Array.from(select.options).find(option => option.textContent?.trim() === String(number))!.value;
+    select.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+  }
+  async function pageEdge(edge: 'first' | 'last'): Promise<void> {
+    (root.querySelector('#' + edge + '-page') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+  }
+  it('jumps directly to a selected page and the boundaries without changing saved data', async () => {
+    seedTeam(85);
+    const stored = localStorage.getItem(CHARACTER_STORAGE_KEY);
+    expect((root.querySelector('#first-page') as HTMLButtonElement).disabled).toBeTrue();
+    await jumpToPage(4);
+    expect(names()[0]).toBe('Personaje 061');
+    expect(names().length).toBe(20);
+    expect(root.querySelector('#page-summary')?.textContent).toContain('Mostrando 61 a 80 de 85');
+    expect(document.activeElement).toBe(root.querySelector('#page-summary'));
+    await pageEdge('last');
+    expect(names()).toEqual(['Personaje 081', 'Personaje 082', 'Personaje 083', 'Personaje 084', 'Personaje 085']);
+    expect((root.querySelector('#last-page') as HTMLButtonElement).disabled).toBeTrue();
+    expect((root.querySelector('#next-page') as HTMLButtonElement).disabled).toBeTrue();
+    expect((root.querySelector('#character-page') as HTMLSelectElement).selectedOptions[0].textContent?.trim()).toBe('5');
+    await pageEdge('first');
+    expect(names()[0]).toBe('Personaje 001');
+    expect((root.querySelector('#previous-page') as HTMLButtonElement).disabled).toBeTrue();
+    expect((root.querySelector('#first-page') as HTMLButtonElement).disabled).toBeTrue();
+    expect(localStorage.getItem(CHARACTER_STORAGE_KEY)).toBe(stored);
+  });
+
+  it('keeps direct navigation in sync with filtered and sorted results and hides it for one page', async () => {
+    seedTeam(101);
+    await jumpToPage(6);
+    await sort('power-desc');
+    expect(fixture.componentInstance.listView.page).toBe(1);
+    await jumpToPage(3);
+    expect(names()[0]).toBe('Personaje 061');
+    await input('#character-search', 'Personaje 0');
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const select = root.querySelector('#character-page') as HTMLSelectElement;
+    expect(select.options.length).toBe(5);
+    expect(select.selectedOptions[0].textContent?.trim()).toBe('1');
+    await pageEdge('last');
+    expect(names()[0]).toBe('Personaje 019');
+    expect(fixture.componentInstance.query).toBe('Personaje 0');
+    expect(fixture.componentInstance.sortBy).toBe('power-desc');
+    await input('#character-search', 'Personaje 101');
+    fixture.detectChanges();
+    expect(root.querySelector('#character-page')).toBeNull();
+    expect(root.querySelector('#first-page')).toBeNull();
+    expect(root.querySelector('#last-page')).toBeNull();
+    expect(names()).toEqual(['Personaje 101']);
+    await input('#character-search', 'No existe');
+    fixture.detectChanges();
+    expect(root.querySelector('#character-page')).toBeNull();
+    expect(names()).toEqual([]);
+  });
+
+  it('updates page choices after deletion and undo at the end of the team', async () => {
+    seedTeam(41);
+    await pageEdge('last');
+    (root.querySelector('[aria-label="Eliminar a Personaje 041"]') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    let select = root.querySelector('#character-page') as HTMLSelectElement;
+    expect(select.options.length).toBe(2);
+    expect(select.selectedOptions[0].textContent?.trim()).toBe('2');
+    expect(names().length).toBe(20);
+    const undo = Array.from(root.querySelectorAll('button')).find(button => button.textContent?.trim() === 'Deshacer última eliminación')!;
+    undo.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    select = root.querySelector('#character-page') as HTMLSelectElement;
+    expect(select.options.length).toBe(3);
+    expect(select.selectedOptions[0].textContent?.trim()).toBe('3');
+    expect(names()).toEqual(['Personaje 041']);
+  });
+
+  it('preserves an edited draft while jumping directly and moving to the page boundaries', async () => {
+    seedTeam(61);
+    (root.querySelector('[aria-label="Editar a Personaje 001"]') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    await input('#character-name', 'Borrador pendiente');
+    await input('#character-power', '42');
+    const stored = localStorage.getItem(CHARACTER_STORAGE_KEY);
+    await jumpToPage(3);
+    await pageEdge('last');
+    await pageEdge('first');
+    expect((root.querySelector('#character-name') as HTMLInputElement).value).toBe('Borrador pendiente');
+    expect((root.querySelector('#character-power') as HTMLInputElement).value).toBe('42');
+    expect(fixture.componentInstance.selectedCharacter?.name).toBe('Personaje 001');
+    expect(fixture.componentInstance.characterForm?.hasUnsavedChanges).toBeTrue();
+    expect(window.confirm).not.toHaveBeenCalled();
+    expect(localStorage.getItem(CHARACTER_STORAGE_KEY)).toBe(stored);
+  });
+
   it('adds, searches, edits and deletes through the rendered controls', async () => {
     await input('#character-name', 'Bulma');
     await input('#character-power', '0');
