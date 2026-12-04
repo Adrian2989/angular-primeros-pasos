@@ -17,6 +17,12 @@ antes de un despliegue público, planifica la actualización de Angular y Node a
 - El nombre debe contener de 1 a 80 caracteres después de quitar espacios al principio y al final.
 - El poder debe ser un entero entre 0 y 9007199254740991.
 - Buscar no distingue mayúsculas de minúsculas.
+- **Ordenar por** permite ver el listado por nombre (A a Z o Z a A), por poder
+  (mayor a menor o menor a mayor) o en su orden original. Se combina con la búsqueda.
+  Los nombres siguen la ordenación del español y los números del nombre se ordenan naturalmente
+  (por ejemplo, Android 2 antes que Android 10). Los empates conservan el orden original.
+  La selección cambia solo la vista: no modifica el orden guardado ni las copias de seguridad,
+  y vuelve a **Orden original** al recargar la página.
 - Cancelar una edición conserva los datos originales.
 - Si el almacenamiento está bloqueado o lleno, se avisa y los cambios se conservan solo durante la sesión.
 - Si el contenido guardado está dañado, se muestran los ejemplos y un aviso. Un cambio posterior reemplaza ese contenido.

@@ -13,6 +13,15 @@
       <h2 id="list-heading">Tu equipo</h2>
       <label for="character-search">Buscar por nombre</label>
       <input id="character-search" class="form-control mb-2" type="search" [(ngModel)]="query">
+      <label for="character-sort">Ordenar por</label>
+      <select id="character-sort" class="form-select mb-2" [(ngModel)]="sortBy" aria-describedby="sort-help">
+        <option value="original">Orden original</option>
+        <option value="name-asc">Nombre: A a Z</option>
+        <option value="name-desc">Nombre: Z a A</option>
+        <option value="power-desc">Poder: mayor a menor</option>
+        <option value="power-asc">Poder: menor a mayor</option>
+      </select>
+      <p id="sort-help" class="text-muted">La ordenación cambia la vista, no el orden de tus datos guardados.</p>
       <p class="text-muted">{{ filteredCharacters.length }} de {{ characters.length }} personajes</p>
       <dbz-list [characterList]="filteredCharacters" (onDelete)="onDeleteCharacter($event)"
         (onEdit)="selectedCharacter = $event"></dbz-list>
