@@ -1,18 +1,47 @@
-import { Component, HostListener } from '@angular/core';
+import { AfterViewChecked, Component, ElementRef, HostListener, OnDestroy, ViewChild } from '@angular/core';
 import { Character } from '../interfaces/character.interface';
 import { CHARACTER_STORAGE_KEY, DbzService } from '../services/dbz.service';
+import { AddCharacterComponent } from '../components/add-character/add-character.component';
+import { ListComponent } from '../components/list/list.component';
 
 type CharacterSort = 'original' | 'name-asc' | 'name-desc' | 'power-asc' | 'power-desc';
 
 @Component({ selector: 'app-dbz-main-page', templateUrl: './main-page.component.html' })
-export class MainPageComponent {
+export class MainPageComponent implements AfterViewChecked, OnDestroy {
   public query = '';
   public sortBy: CharacterSort = 'original';
   public selectedCharacter: Character | null = null;
   public message = '';
   public saveVersion = 0;
+  @ViewChild(AddCharacterComponent) characterForm?: AddCharacterComponent;
+  @ViewChild(ListComponent) characterList?: ListComponent;
+  @ViewChild('searchInput') searchInput?: ElementRef<HTMLInputElement>;
+  private focusAfterRender: { kind: 'form' } | { kind: 'list'; id?: string } | null = null;
+  private focusRequest = 0;
+  private destroyed = false;
   private readonly nameOrder = new Intl.Collator('es', { sensitivity: 'base', numeric: true });
   constructor(private dbzService: DbzService) {}
+  ngAfterViewChecked(): void {
+    const target = this.focusAfterRender;
+    this.focusAfterRender = null;
+    if (!target) return;
+    const request = ++this.focusRequest;
+    // Blurring a form control changes its touched state; wait until Angular has finished checking the view.
+    Promise.resolve().then(() => {
+      if (this.destroyed || request !== this.focusRequest) return;
+      if (target.kind === 'form') this.characterForm?.focusName();
+      else if (!this.characterList?.focusEditButton(target.id)) this.searchInput?.nativeElement.focus();
+    });
+  }
+  ngOnDestroy(): void { this.destroyed = true; }
+  onEditCharacter(character: Character): void {
+    this.selectedCharacter = { ...character };
+    this.focusAfterRender = { kind: 'form' };
+  }
+  onCancelEditing(): void {
+    this.focusAfterRender = { kind: 'list', id: this.selectedCharacter?.id };
+    this.selectedCharacter = null;
+  }
   get characters(): Character[] { return this.dbzService.characters; }
   get filteredCharacters(): Character[] {
     const query = this.query.trim().toLocaleLowerCase('es');
@@ -38,6 +67,7 @@ export class MainPageComponent {
     if (!this.dbzService.reloadFromStorage()) return;
     this.selectedCharacter = null;
     this.saveVersion++;
+    this.focusAfterRender = { kind: 'list' };
     this.message = 'Se cargó la versión guardada. El formulario y el historial de eliminaciones se reiniciaron.';
   }
   get undoCount(): number { return this.dbzService.undoCount; }
@@ -64,6 +94,7 @@ export class MainPageComponent {
     if (this.dbzService.updateCharacter(c)) {
       this.selectedCharacter = null;
       this.saveVersion++;
+      this.focusAfterRender = { kind: 'list', id: c.id };
       this.message = 'Cambios guardados.';
     }
   }

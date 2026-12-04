@@ -24,6 +24,11 @@ antes de un despliegue público, planifica la actualización de Angular y Node a
   La selección cambia solo la vista: no modifica el orden guardado ni las copias de seguridad,
   y vuelve a **Orden original** al recargar la página.
 - Cancelar una edición conserva los datos originales.
+- Al pulsar **Editar**, el foco pasa al nombre del personaje en el formulario.
+  Al guardar o cancelar, vuelve al botón **Editar** de ese personaje, aunque el listado
+  haya cambiado de orden. Si el personaje queda fuera de la búsqueda, vuelve al buscador.
+  Cargar la versión guardada después de un conflicto también lleva el foco al buscador.
+  El foco no cambia durante la escritura ni cuando se rechaza un guardado.
 - Si el almacenamiento está bloqueado o lleno, se avisa y los cambios se conservan solo durante la sesión.
 - Si el contenido guardado está dañado, se muestran los ejemplos y un aviso. Un cambio posterior reemplaza ese contenido.
 - Eliminar es inmediato. **Deshacer última eliminación** recupera hasta las últimas 20

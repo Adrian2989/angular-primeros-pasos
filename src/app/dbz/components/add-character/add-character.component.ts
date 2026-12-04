@@ -1,4 +1,4 @@
-import { Component, EventEmitter, Input, OnChanges, Output, SimpleChanges, ViewChild } from '@angular/core';
+import { Component, ElementRef, EventEmitter, Input, OnChanges, Output, SimpleChanges, ViewChild } from '@angular/core';
 import { NgForm } from '@angular/forms';
 import { Character } from '../../interfaces/character.interface';
 import { isValidCharacter } from '../../services/dbz.service';
@@ -13,11 +13,13 @@ export class AddCharacterComponent implements OnChanges {
   @Input() saveVersion = 0;
   @Input() savingDisabled = false;
   @ViewChild('characterForm') form?: NgForm;
+  @ViewChild('nameInput') nameInput?: ElementRef<HTMLInputElement>;
   @Output() onNewCharacter = new EventEmitter<Character>();
   @Output() onUpdateCharacter = new EventEmitter<Character>();
   @Output() onCancel = new EventEmitter<void>();
   public character: Character = { name: '', power: 0 };
   public error = '';
+  focusName(): void { this.nameInput?.nativeElement.focus(); }
   ngOnChanges(changes: SimpleChanges): void {
     if (!changes['selectedCharacter'] && (!changes['saveVersion'] || changes['saveVersion'].firstChange)) return;
     this.character = this.selectedCharacter ? { ...this.selectedCharacter } : { name: '', power: 0 };

@@ -1,7 +1,7 @@
 <h2>{{ selectedCharacter ? 'Editar personaje' : 'Agregar personaje' }}</h2>
 <form #characterForm="ngForm" (ngSubmit)="emitCharacter()" novalidate>
   <label for="character-name">Nombre</label>
-  <input id="character-name" type="text" [(ngModel)]="character.name" name="name"
+  <input #nameInput id="character-name" type="text" [(ngModel)]="character.name" name="name"
     class="form-control mb-3" required maxlength="80" [attr.aria-describedby]="error ? 'character-error' : null">
   <label for="character-power">Poder</label>
   <input id="character-power" type="number" [(ngModel)]="character.power" name="power"
