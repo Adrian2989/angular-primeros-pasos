@@ -33,6 +33,20 @@ export class CharacterBackupService {
     return backup.characters.map(({ name, power }) => ({ name: name.trim(), power }));
   }
 
+  planImport(characters: readonly Character[], skipDuplicates: boolean): { characters: Character[]; skipped: number } {
+    const candidates = characters.map(({ name, power }) => ({ name: name.trim(), power }));
+    if (!skipDuplicates) return { characters: candidates, skipped: 0 };
+    const key = (character: Character) => JSON.stringify([character.name.trim(), character.power]);
+    const seen = new Set(this.dbz.characters.map(key));
+    const additions = candidates.filter(character => {
+      const identity = key(character);
+      if (seen.has(identity)) return false;
+      seen.add(identity);
+      return true;
+    });
+    return { characters: additions, skipped: candidates.length - additions.length };
+  }
+
   restore(characters: Character[]): boolean {
     return this.dbz.addCharacters(characters);
   }

@@ -85,7 +85,13 @@ elige el archivo en **Abrir una copia**, revisa la vista previa y confirma **Agr
 Cancelar no modifica tu equipo. El archivo se lee localmente y no se envía a un servidor.
 
 La importación agrega personajes con identificadores nuevos y conserva los existentes.
-Importar el mismo archivo otra vez crea duplicados. Se rechaza el archivo completo si algún
+Por defecto, **Omitir duplicados por nombre y poder** evita agregar registros ya presentes en el
+equipo y repeticiones dentro del archivo. Compara el nombre exacto sin espacios iniciales o finales
+y el poder; distingue mayúsculas y acentos. Un nombre igual con otro poder se agrega como otro personaje,
+sin actualizar el existente. La vista previa muestra cuántos se agregarán y se omitirán, y se recalcula
+si cambia el equipo antes de confirmar. Si todos existen, no se permite importar. Puedes desactivar
+la opción para agregar copias repetidas; se vuelve a activar al abrir otro archivo.
+Se rechaza el archivo completo si algún
 personaje es inválido, si supera 1 MiB o si contiene más de 10000 personajes. Las copias
 vacías se pueden descargar y previsualizar, pero no modifican el equipo. Los mismos límites
 se aplican al exportar. Solo se admite el formato `dbz-characters`, versión `1`.

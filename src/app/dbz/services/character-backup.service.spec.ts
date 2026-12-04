@@ -50,6 +50,56 @@ describe('Character backups', () => {
     ]);
   });
 
+  it('plans additions by omitting existing and repeated file records without modifying either source', () => {
+    const original = dbz.characters;
+    const candidates = backup.parse(encode([
+      { name: ' Goku ', power: 9500 }, { name: 'Bulma', power: 0 },
+      { name: ' Bulma ', power: 0 }, { name: 'Trunks', power: 10 }
+    ]));
+    const plan = backup.planImport(candidates, true);
+    expect(plan).toEqual({ characters: [{ name: 'Bulma', power: 0 }, { name: 'Trunks', power: 10 }], skipped: 2 });
+    plan.characters[0].name = 'Changed';
+    expect(candidates[1].name).toBe('Bulma');
+    expect(dbz.characters).toEqual(original);
+    expect(localStorage.getItem(CHARACTER_STORAGE_KEY)).toBeNull();
+  });
+
+  it('preserves differences in power, case and accents and compares names without surrounding spaces', () => {
+    dbz.addCharacter({ name: 'José', power: 1 });
+    const plan = backup.planImport([
+      { name: ' Goku ', power: 9500 }, { name: 'Goku', power: 0 },
+      { name: 'goku', power: 9500 }, { name: 'Jose', power: 1 }, { name: 'José', power: 1 }
+    ], true);
+    expect(plan.skipped).toBe(2);
+    expect(plan.characters).toEqual([
+      { name: 'Goku', power: 0 }, { name: 'goku', power: 9500 }, { name: 'Jose', power: 1 }
+    ]);
+  });
+
+  it('allows intentional duplicate imports with fresh identifiers when skipping is disabled', () => {
+    const original = dbz.characters;
+    const plan = backup.planImport([{ name: ' Goku ', power: 9500 }, { name: 'Goku', power: 9500 }], false);
+    expect(plan.skipped).toBe(0);
+    expect(plan.characters.length).toBe(2);
+    expect(backup.restore(plan.characters)).toBeTrue();
+    expect(dbz.characters.slice(0, 3)).toEqual(original);
+    expect(dbz.characters.slice(3).map(c => c.name)).toEqual(['Goku', 'Goku']);
+    expect(new Set(dbz.characters.map(c => c.id)).size).toBe(5);
+  });
+
+  it('rechecks additions against later team edits and deletions', () => {
+    const candidates = [{ name: 'Bulma', power: 0 }];
+    expect(backup.planImport(candidates, true).characters.length).toBe(1);
+    dbz.addCharacter(candidates[0]);
+    expect(backup.planImport(candidates, true).characters.length).toBe(0);
+    const bulma = dbz.characters.find(c => c.name === 'Bulma')!;
+    dbz.updateCharacter({ ...bulma, power: 1 });
+    expect(backup.planImport(candidates, true).characters.length).toBe(1);
+    dbz.updateCharacter(bulma);
+    dbz.deleteCharacterById(bulma.id!);
+    expect(backup.planImport(candidates, true).characters.length).toBe(1);
+  });
+
   it('exports and previews an empty team without adding anything', () => {
     dbz.characters.forEach(c => dbz.deleteCharacterById(c.id!));
     expect(backup.parse(backup.serialize())).toEqual([]);
