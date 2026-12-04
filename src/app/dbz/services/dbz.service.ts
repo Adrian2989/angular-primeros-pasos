@@ -3,6 +3,7 @@ import { v4 as uuid } from 'uuid';
 import { Character } from '../interfaces/character.interface';
 
 export const CHARACTER_STORAGE_KEY = 'dbz.characters.v1';
+export const MAX_UNDO_DELETIONS = 20;
 export function isValidCharacter(value: unknown): value is Character {
   if (!value || typeof value !== 'object') return false;
   const c = value as Character;
@@ -14,7 +15,9 @@ export function isValidCharacter(value: unknown): value is Character {
 export class DbzService {
   public storageWarning = '';
   private items: Character[] = this.load();
+  private deletions: { character: Character; index: number }[] = [];
   get characters(): Character[] { return this.items.map(c => ({ ...c })); }
+  get undoCount(): number { return this.deletions.length; }
 
   addCharacter(c: Character): boolean {
     return this.addCharacters([c]);
@@ -33,9 +36,21 @@ export class DbzService {
     this.save();
     return true;
   }
-  deleteCharacterById(id: string): void {
+  deleteCharacterById(id: string): boolean {
+    const index = this.items.findIndex(c => c.id === id);
+    if (index === -1) return false;
+    this.deletions.push({ character: { ...this.items[index] }, index });
+    if (this.deletions.length > MAX_UNDO_DELETIONS) this.deletions.shift();
     this.items = this.items.filter(c => c.id !== id);
     this.save();
+    return true;
+  }
+  undoLastDeletion(): Character | null {
+    const deleted = this.deletions.pop();
+    if (!deleted) return null;
+    this.items.splice(Math.min(deleted.index, this.items.length), 0, { ...deleted.character });
+    this.save();
+    return { ...deleted.character };
   }
   private load(): Character[] {
     try {

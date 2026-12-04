@@ -20,7 +20,10 @@ antes de un despliegue público, planifica la actualización de Angular y Node a
 - Cancelar una edición conserva los datos originales.
 - Si el almacenamiento está bloqueado o lleno, se avisa y los cambios se conservan solo durante la sesión.
 - Si el contenido guardado está dañado, se muestran los ejemplos y un aviso. Un cambio posterior reemplaza ese contenido.
-- Eliminar es inmediato. No existe papelera.
+- Eliminar es inmediato. **Deshacer última eliminación** recupera hasta las últimas 20
+  eliminaciones de esta sesión, de la más reciente a la más antigua, con su identificador,
+  nombre, poder y posición. Los personajes recuperados se guardan en el navegador.
+  El historial de recuperación se pierde al recargar o cerrar la página. No existe papelera permanente.
 - Bootstrap se carga desde un CDN y requiere conexión para mostrar sus estilos.
 
 ## Copias de seguridad

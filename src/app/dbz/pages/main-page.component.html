@@ -3,6 +3,11 @@
     <p>Organiza tu equipo. Los personajes se guardan en este navegador.</p></header>
   <p *ngIf="storageWarning" role="alert" class="alert alert-warning">{{ storageWarning }}</p>
   <p role="status" aria-live="polite">{{ message }}</p>
+  <div class="mb-3">
+    <button type="button" class="btn btn-outline-secondary" [disabled]="undoCount === 0"
+      aria-describedby="undo-help" (click)="onUndoDeletion()">Deshacer última eliminación</button>
+    <p id="undo-help" class="text-muted mt-1">{{ undoCount }} eliminaciones recuperables. Se conservan las últimas 20 hasta recargar o cerrar esta página.</p>
+  </div>
   <div class="row g-4">
     <section class="col-12 col-lg-7" aria-labelledby="list-heading">
       <h2 id="list-heading">Tu equipo</h2>
