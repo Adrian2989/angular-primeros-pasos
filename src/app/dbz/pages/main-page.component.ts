@@ -38,11 +38,29 @@ export class MainPageComponent implements AfterViewChecked, OnDestroy {
     });
   }
   ngOnDestroy(): void { this.destroyed = true; }
+  @HostListener('window:beforeunload', ['$event'])
+  onBeforeUnload(event: BeforeUnloadEvent): void {
+    if (!this.characterForm?.hasUnsavedChanges) return;
+    event.preventDefault();
+    event.returnValue = '';
+  }
+  private confirmDiscardDraft(): boolean {
+    if (!this.characterForm?.hasUnsavedChanges) return true;
+    const discard = window.confirm('Hay cambios sin guardar en el formulario. ¿Quieres descartarlos y continuar?');
+    if (!discard) this.focusAfterRender = { kind: 'form' };
+    return discard;
+  }
   onEditCharacter(character: Character): void {
+    if (character.id && this.selectedCharacter?.id === character.id) {
+      this.focusAfterRender = { kind: 'form' };
+      return;
+    }
+    if (!this.confirmDiscardDraft()) return;
     this.selectedCharacter = { ...character };
     this.focusAfterRender = { kind: 'form' };
   }
   onCancelEditing(): void {
+    if (!this.confirmDiscardDraft()) return;
     this.returnToCharacter(this.selectedCharacter?.id);
     this.selectedCharacter = null;
   }
@@ -101,6 +119,7 @@ export class MainPageComponent implements AfterViewChecked, OnDestroy {
     this.dbzService.checkForExternalChanges();
   }
   onReloadStoredCharacters(): void {
+    if (!this.confirmDiscardDraft()) return;
     if (!this.dbzService.reloadFromStorage()) return;
     this.selectedCharacter = null;
     this.saveVersion++;
@@ -110,6 +129,7 @@ export class MainPageComponent implements AfterViewChecked, OnDestroy {
   }
   get undoCount(): number { return this.dbzService.undoCount; }
   onDeleteCharacter(id: string): void {
+    if (this.selectedCharacter?.id === id && !this.confirmDiscardDraft()) return;
     if (!this.dbzService.deleteCharacterById(id)) return;
     this.requestedPage = this.listView.page;
     this.focusAfterRender = { kind: 'page' };

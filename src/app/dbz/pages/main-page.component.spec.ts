@@ -8,6 +8,7 @@ describe('Character manager user flows', () => {
   let fixture: ComponentFixture<MainPageComponent>;
   let root: HTMLElement;
   beforeEach(async () => {
+    spyOn(window, 'confirm').and.returnValue(true);
     localStorage.removeItem(CHARACTER_STORAGE_KEY);
     await TestBed.configureTestingModule({ imports: [DbzModule] }).compileComponents();
     fixture = TestBed.createComponent(MainPageComponent);
@@ -510,5 +511,176 @@ describe('Character manager user flows', () => {
     expect(root.querySelector('#character-power-error')).toBeNull();
     expect(root.querySelector('#character-name-error')).toBeNull();
     expect(document.activeElement).toBe(root.querySelector('[aria-label="Editar a Goku"]'));
+  });
+
+  it('preserves a new-character draft when switching is declined and switches after confirmation', async () => {
+    await input('#character-name', 'Bulma');
+    await input('#character-power', '12');
+    (window.confirm as jasmine.Spy).and.returnValue(false);
+    (root.querySelector('[aria-label="Editar a Goku"]') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(window.confirm).toHaveBeenCalledTimes(1);
+    expect(fixture.componentInstance.selectedCharacter).toBeNull();
+    expect((root.querySelector('#character-name') as HTMLInputElement).value).toBe('Bulma');
+    expect((root.querySelector('#character-power') as HTMLInputElement).value).toBe('12');
+    expect(document.activeElement).toBe(root.querySelector('#character-name'));
+    (window.confirm as jasmine.Spy).and.returnValue(true);
+    (root.querySelector('[aria-label="Editar a Goku"]') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(fixture.componentInstance.selectedCharacter?.name).toBe('Goku');
+    expect((root.querySelector('#character-name') as HTMLInputElement).value).toBe('Goku');
+    expect(fixture.componentInstance.characterForm?.hasUnsavedChanges).toBeFalse();
+    expect(localStorage.getItem(CHARACTER_STORAGE_KEY)).toBeNull();
+  });
+
+  it('preserves edits when changing to another character is declined', async () => {
+    (root.querySelector('[aria-label="Editar a Goku"]') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    await input('#character-power', '123');
+    (window.confirm as jasmine.Spy).and.returnValue(false);
+    (root.querySelector('[aria-label="Editar a Vegeta"]') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(fixture.componentInstance.selectedCharacter?.name).toBe('Goku');
+    expect((root.querySelector('#character-power') as HTMLInputElement).value).toBe('123');
+    expect(TestBed.inject(DbzService).characters.find(character => character.name === 'Goku')?.power).toBe(9500);
+    (window.confirm as jasmine.Spy).and.returnValue(true);
+    (root.querySelector('[aria-label="Editar a Vegeta"]') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(fixture.componentInstance.selectedCharacter?.name).toBe('Vegeta');
+    expect((root.querySelector('#character-power') as HTMLInputElement).value).toBe('7500');
+  });
+
+  it('does not reset or ask to discard when the same edited character is selected again', async () => {
+    const edit = root.querySelector('[aria-label="Editar a Goku"]') as HTMLButtonElement;
+    edit.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    await input('#character-power', '321');
+    edit.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(window.confirm).not.toHaveBeenCalled();
+    expect((root.querySelector('#character-power') as HTMLInputElement).value).toBe('321');
+    expect(document.activeElement).toBe(root.querySelector('#character-name'));
+  });
+
+  it('keeps an invalid edit when cancellation is declined and discards it only when confirmed', async () => {
+    (root.querySelector('[aria-label="Editar a Goku"]') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    await input('#character-power', '0.5');
+    await submit();
+    (window.confirm as jasmine.Spy).and.returnValue(false);
+    const cancel = Array.from(root.querySelectorAll('button')).find(button => button.textContent?.trim() === 'Cancelar')!;
+    cancel.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(fixture.componentInstance.selectedCharacter?.name).toBe('Goku');
+    expect(root.querySelector('#character-power-error')).not.toBeNull();
+    expect((root.querySelector('#character-power') as HTMLInputElement).value).toBe('0.5');
+    (window.confirm as jasmine.Spy).and.returnValue(true);
+    cancel.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(fixture.componentInstance.selectedCharacter).toBeNull();
+    expect(fixture.componentInstance.characterForm?.hasUnsavedChanges).toBeFalse();
+  });
+
+  it('guards deletion of the character being edited while preserving drafts on unrelated deletions', async () => {
+    (root.querySelector('[aria-label="Editar a Goku"]') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    await input('#character-name', 'Kakarot');
+    (window.confirm as jasmine.Spy).and.returnValue(false);
+    (root.querySelector('[aria-label="Eliminar a Goku"]') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    expect(names()).toContain('Goku');
+    expect(fixture.componentInstance.undoCount).toBe(0);
+    (window.confirm as jasmine.Spy).calls.reset();
+    (root.querySelector('[aria-label="Eliminar a Vegeta"]') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    expect(window.confirm).not.toHaveBeenCalled();
+    expect((root.querySelector('#character-name') as HTMLInputElement).value).toBe('Kakarot');
+    (window.confirm as jasmine.Spy).and.returnValue(true);
+    (root.querySelector('[aria-label="Eliminar a Goku"]') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(names()).not.toContain('Goku');
+    expect(fixture.componentInstance.selectedCharacter).toBeNull();
+    expect(fixture.componentInstance.undoCount).toBe(2);
+  });
+
+  it('does not replace a draft with an external version until discard is confirmed', async () => {
+    await input('#character-name', 'Trunks');
+    new DbzService().addCharacter({ name: 'Bulma', power: 0 });
+    await submit();
+    const stored = localStorage.getItem(CHARACTER_STORAGE_KEY);
+    (window.confirm as jasmine.Spy).and.returnValue(false);
+    (root.querySelector('#reload-stored-characters') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(fixture.componentInstance.storageConflict).toBeTrue();
+    expect((root.querySelector('#character-name') as HTMLInputElement).value).toBe('Trunks');
+    expect(localStorage.getItem(CHARACTER_STORAGE_KEY)).toBe(stored);
+    (window.confirm as jasmine.Spy).and.returnValue(true);
+    (root.querySelector('#reload-stored-characters') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(fixture.componentInstance.storageConflict).toBeFalse();
+    expect(names()).toContain('Bulma');
+    expect(fixture.componentInstance.characterForm?.hasUnsavedChanges).toBeFalse();
+  });
+
+  it('skips confirmation when values are unchanged or restored and after saving successfully', async () => {
+    (root.querySelector('[aria-label="Editar a Goku"]') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    await input('#character-power', '999');
+    await input('#character-power', '9500');
+    const cancel = Array.from(root.querySelectorAll('button')).find(button => button.textContent?.trim() === 'Cancelar')!;
+    cancel.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(window.confirm).not.toHaveBeenCalled();
+    await input('#character-name', 'Bulma');
+    await submit();
+    expect(fixture.componentInstance.characterForm?.hasUnsavedChanges).toBeFalse();
+    (root.querySelector('[aria-label="Editar a Vegeta"]') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(window.confirm).not.toHaveBeenCalled();
+  });
+
+  it('requests the browser unload warning only while a draft is pending', async () => {
+    const event = { preventDefault: jasmine.createSpy('preventDefault'), returnValue: undefined };
+    fixture.componentInstance.onBeforeUnload(event as unknown as BeforeUnloadEvent);
+    expect(event.preventDefault).not.toHaveBeenCalled();
+    await input('#character-name', 'Bulma');
+    fixture.componentInstance.onBeforeUnload(event as unknown as BeforeUnloadEvent);
+    expect(event.preventDefault).toHaveBeenCalledTimes(1);
+    expect(event.returnValue as unknown).toBe('');
+    await submit();
+    event.preventDefault.calls.reset();
+    fixture.componentInstance.onBeforeUnload(event as unknown as BeforeUnloadEvent);
+    expect(event.preventDefault).not.toHaveBeenCalled();
+  });
+
+  it('preserves drafts while searching, sorting and navigating without asking to discard', async () => {
+    seedTeam(41);
+    await input('#character-name', 'Borrador sin guardar');
+    await input('#character-power', '42');
+    await page('next');
+    await sort('power-desc');
+    await input('#character-search', 'Personaje 041');
+    expect(window.confirm).not.toHaveBeenCalled();
+    expect((root.querySelector('#character-name') as HTMLInputElement).value).toBe('Borrador sin guardar');
+    expect((root.querySelector('#character-power') as HTMLInputElement).value).toBe('42');
+    expect(fixture.componentInstance.characterForm?.hasUnsavedChanges).toBeTrue();
+    expect(TestBed.inject(DbzService).characters.length).toBe(41);
   });
 });

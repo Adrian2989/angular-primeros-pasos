@@ -20,6 +20,10 @@ export class AddCharacterComponent implements OnChanges {
   @Output() onCancel = new EventEmitter<void>();
   public character: Character = { name: '', power: 0 };
   public submitted = false;
+  get hasUnsavedChanges(): boolean {
+    const original = this.selectedCharacter ?? { name: '', power: 0 };
+    return this.character.name !== original.name || this.character.power !== original.power;
+  }
   get nameError(): string | null { return this.submitted ? validateCharacter(this.character).name : null; }
   get powerError(): string | null { return this.submitted ? validateCharacter(this.character).power : null; }
   get error(): string { return this.nameError || this.powerError ? 'Revisa los campos marcados antes de guardar.' : ''; }
