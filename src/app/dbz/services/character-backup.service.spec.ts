@@ -100,9 +100,38 @@ describe('Character backups', () => {
     expect(backup.planImport(candidates, true).characters.length).toBe(1);
   });
 
+  it('splits at the character limit without losing order, repeated records or names', () => {
+    const team = Array.from({ length: MAX_BACKUP_CHARACTERS + 1 }, (_, index) => ({
+      id: 'id-' + index, name: index < 2 ? 'Repetido' : 'Personaje ' + index, power: index < 2 ? 0 : index
+    }));
+    const read = spyOnProperty(dbz, 'characters', 'get').and.returnValue(team.slice(0, MAX_BACKUP_CHARACTERS));
+    expect(backup.serializeParts().length).toBe(1);
+    read.and.returnValue(team);
+    const parts = backup.serializeParts();
+    expect(parts.length).toBe(2);
+    expect(parts.map(part => backup.parse(part).length)).toEqual([MAX_BACKUP_CHARACTERS, 1]);
+    expect(parts.flatMap(part => backup.parse(part))).toEqual(team.map(({ name, power }) => ({ name, power })));
+    expect(parts.every(part => new Blob([part]).size <= MAX_BACKUP_BYTES)).toBeTrue();
+    expect(localStorage.getItem(CHARACTER_STORAGE_KEY)).toBeNull();
+  });
+
+  it('splits by encoded byte size before the character limit and round-trips Unicode and escaped text', () => {
+    const team = Array.from({ length: 5000 }, (_, index) => ({
+      name: '龍'.repeat(76) + String(index).padStart(4, '0'), power: index
+    }));
+    team[0].name = 'Capitán "José" / Río\n🙂';
+    spyOnProperty(dbz, 'characters', 'get').and.returnValue(team);
+    const parts = backup.serializeParts();
+    expect(parts.length).toBeGreaterThan(1);
+    expect(parts.every(part => new Blob([part]).size <= MAX_BACKUP_BYTES)).toBeTrue();
+    expect(parts.every(part => backup.parse(part).length <= MAX_BACKUP_CHARACTERS)).toBeTrue();
+    expect(parts.flatMap(part => backup.parse(part))).toEqual(team);
+  });
+
   it('exports and previews an empty team without adding anything', () => {
     dbz.characters.forEach(c => dbz.deleteCharacterById(c.id!));
     expect(backup.parse(backup.serialize())).toEqual([]);
+    expect(backup.serializeParts().map(part => backup.parse(part))).toEqual([[]]);
     expect(backup.restore([])).toBeFalse();
     expect(new DbzService().characters).toEqual([]);
   });

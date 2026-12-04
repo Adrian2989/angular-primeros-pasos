@@ -1,7 +1,7 @@
 import { ComponentFixture, fakeAsync, TestBed, tick } from '@angular/core/testing';
 import { DbzModule } from '../../dbz.module';
 import { CHARACTER_STORAGE_KEY, DbzService } from '../../services/dbz.service';
-import { MAX_BACKUP_BYTES } from '../../services/character-backup.service';
+import { CharacterBackupService, MAX_BACKUP_BYTES } from '../../services/character-backup.service';
 import { BackupComponent } from './backup.component';
 
 describe('Backup file controls', () => {
@@ -92,6 +92,99 @@ describe('Backup file controls', () => {
     expect(document.querySelector('a[download="dbz-personajes.json"]')).toBeNull();
     tick(1000);
     expect(revoke).toHaveBeenCalledWith('blob:test-backup');
+  }));
+
+  it('offers separate part downloads without starting them automatically and releases their URLs', fakeAsync(() => {
+    spyOn(TestBed.inject(CharacterBackupService), 'serializeParts').and.returnValue([text, text]);
+    const create = spyOn(URL, 'createObjectURL').and.returnValues('blob:part-1', 'blob:part-2');
+    const revoke = spyOn(URL, 'revokeObjectURL');
+    const names: string[] = [];
+    spyOn(HTMLAnchorElement.prototype, 'click').and.callFake(function(this: HTMLAnchorElement) { names.push(this.download); });
+    component.download();
+    fixture.detectChanges();
+    expect(create).not.toHaveBeenCalled();
+    expect(root.textContent).toContain('Copia en 2 partes');
+    const buttons = root.querySelectorAll<HTMLButtonElement>('#export-parts button');
+    expect(buttons.length).toBe(2);
+    buttons[0].click();
+    fixture.detectChanges();
+    expect(create).toHaveBeenCalledTimes(1);
+    expect(component.exportParts.map(part => part.requested)).toEqual([true, false]);
+    buttons[1].click();
+    fixture.detectChanges();
+    expect(names).toEqual(['dbz-personajes-parte-1-de-2.json', 'dbz-personajes-parte-2-de-2.json']);
+    expect(root.textContent).toContain('Descarga solicitada: comprueba');
+    expect(document.querySelector('a[download]')).toBeNull();
+    tick(1000);
+    expect(revoke).toHaveBeenCalledWith('blob:part-1');
+    expect(revoke).toHaveBeenCalledWith('blob:part-2');
+  }));
+
+  it('keeps all parts from the same team snapshot even when the session changes between downloads', fakeAsync(() => {
+    const backup = TestBed.inject(CharacterBackupService);
+    const team = Array.from({ length: 10001 }, (_, index) => ({ name: 'Personaje ' + index, power: index }));
+    const read = spyOnProperty(TestBed.inject(DbzService), 'characters', 'get').and.returnValue(team);
+    const create = spyOn(URL, 'createObjectURL').and.returnValue('blob:snapshot');
+    spyOn(URL, 'revokeObjectURL');
+    spyOn(HTMLAnchorElement.prototype, 'click');
+    component.download();
+    fixture.detectChanges();
+    const prepared = component.exportParts.map(part => part.text);
+    read.and.returnValue([{ name: 'Otro equipo', power: 0 }]);
+    (root.querySelectorAll<HTMLButtonElement>('#export-parts button')[1]).click();
+    expect(component.exportParts.map(part => part.text)).toEqual(prepared);
+    expect(backup.parse(component.exportParts[1].text)).toEqual([{ name: 'Personaje 10000', power: 10000 }]);
+    expect((create.calls.mostRecent().args[0] as Blob).size).toBe(new Blob([prepared[1]]).size);
+    expect(component.exportParts[0].requested).toBeFalse();
+    tick(1000);
+  }));
+
+  it('preserves a failed part for retry and cleans up its temporary anchor and URL', fakeAsync(() => {
+    spyOn(TestBed.inject(CharacterBackupService), 'serializeParts').and.returnValue([text, text]);
+    spyOn(URL, 'createObjectURL').and.returnValue('blob:retry');
+    const revoke = spyOn(URL, 'revokeObjectURL');
+    const click = spyOn(HTMLAnchorElement.prototype, 'click').and.throwError('Download blocked');
+    component.download();
+    fixture.detectChanges();
+    (root.querySelector('#export-parts button') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    expect(component.exportParts[0].requested).toBeFalse();
+    expect(component.error).toBe('Download blocked');
+    expect(component.exportParts.length).toBe(2);
+    expect(document.querySelector('a[download]')).toBeNull();
+    tick(1000);
+    expect(revoke).toHaveBeenCalledWith('blob:retry');
+    click.and.stub();
+    (root.querySelector('#export-parts button') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    expect(component.exportParts[0].requested).toBeTrue();
+    expect(component.error).toBe('');
+    expect(TestBed.inject(DbzService).characters.length).toBe(3);
+    tick(1000);
+  }));
+
+  it('replaces an old part list when preparing a new copy and clears it if preparation fails', fakeAsync(() => {
+    const prepare = spyOn(TestBed.inject(CharacterBackupService), 'serializeParts').and.returnValue([text, text]);
+    spyOn(URL, 'createObjectURL').and.returnValue('blob:new-copy');
+    spyOn(URL, 'revokeObjectURL');
+    spyOn(HTMLAnchorElement.prototype, 'click');
+    component.preview = [{ name: 'Bulma', power: 0 }];
+    component.download();
+    fixture.detectChanges();
+    expect(root.querySelector('#export-parts')).not.toBeNull();
+    prepare.and.returnValue([text]);
+    component.download();
+    fixture.detectChanges();
+    expect(root.querySelector('#export-parts')).toBeNull();
+    expect(component.exportParts.length).toBe(1);
+    expect(component.exportParts[0].filename).toBe('dbz-personajes.json');
+    prepare.and.throwError('No se pudo preparar');
+    component.download();
+    fixture.detectChanges();
+    expect(component.exportParts.length).toBe(0);
+    expect(component.error).toBe('No se pudo preparar');
+    expect(component.preview).toEqual([{ name: 'Bulma', power: 0 }]);
+    tick(1000);
   }));
 
   it('shows effective counts and imports only new records by default, including repeated imports', async () => {
