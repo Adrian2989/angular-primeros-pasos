@@ -34,6 +34,15 @@ antes de un despliegue público, planifica la actualización de Angular y Node a
   La selección cambia solo la vista: no modifica el orden guardado ni las copias de seguridad,
   y vuelve a **Orden original** al recargar la página.
 - Cancelar una edición conserva los datos originales.
+- Si hay cambios en el formulario, se pide confirmar antes de descartarlos al cambiar de
+  personaje, cancelar, eliminar el personaje en edición o cargar la versión guardada.
+  Rechazar mantiene el borrador, incluso si todavía contiene errores. Pulsar **Editar** otra vez
+  en el mismo personaje solo enfoca el formulario y no lo reinicia. Buscar, ordenar o cambiar
+  de página conserva el borrador y no pide confirmación. Guardar correctamente o volver a los
+  valores originales deja el formulario sin cambios pendientes.
+  Al cerrar o recargar se solicita el aviso nativo del navegador si hay un borrador. Su aparición
+  depende del navegador y de la interacción previa: no guarda el borrador ni garantiza su recuperación.
+  Las copias de seguridad contienen el equipo de la aplicación, no el borrador del formulario.
 - Al pulsar **Editar**, el foco pasa al nombre del personaje en el formulario.
   Al guardar o cancelar, vuelve al botón **Editar** de ese personaje, aunque el listado
   haya cambiado de orden. Si el personaje queda fuera de la búsqueda, vuelve al buscador.
