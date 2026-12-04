@@ -20,7 +20,11 @@ antes de un despliegue público, planifica la actualización de Angular y Node a
   el primero que necesita corrección. Los mensajes se actualizan mientras corriges los valores,
   sin borrar el borrador. Los lectores de pantalla pueden asociar cada error con su campo.
   Los mismos criterios se aplican al formulario, al almacenamiento y a las importaciones.
-- Buscar no distingue mayúsculas de minúsculas.
+- Buscar no distingue mayúsculas ni tildes y admite varias palabras en cualquier orden:
+  `rio jose` encuentra `José del Río`. Cada palabra debe aparecer en el nombre y puede
+  coincidir con una parte de él. Los espacios repetidos se ignoran; la búsqueda vacía muestra
+  todo el equipo. La letra `ñ` sigue siendo distinta de `n`. Los nombres guardados no se modifican.
+  Estas reglas se aplican también al volver a un personaje después de editarlo o recuperarlo.
 - El listado muestra hasta 20 personajes por página. **Anterior** y **Siguiente** permiten
   recorrer todos los resultados. **Primera**, **Última** e **Ir a página** permiten saltar
   directamente sin recorrer páginas intermedias, con un contador de rango y página.

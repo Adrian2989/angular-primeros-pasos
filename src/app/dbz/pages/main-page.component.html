@@ -23,7 +23,8 @@
     <section class="col-12 col-lg-7" aria-labelledby="list-heading">
       <h2 id="list-heading">Tu equipo</h2>
       <label for="character-search">Buscar por nombre</label>
-      <input #searchInput id="character-search" class="form-control mb-2" type="search" [ngModel]="query" (ngModelChange)="onQueryChange($event)">
+      <input #searchInput id="character-search" class="form-control mb-2" type="search" [ngModel]="query" (ngModelChange)="onQueryChange($event)" aria-describedby="search-help">
+      <p id="search-help" class="text-muted">Escribe una o varias palabras, en cualquier orden. No distingue mayúsculas ni tildes; ñ y n son diferentes. Por ejemplo, «rio jose» encuentra «José del Río».</p>
       <label for="character-sort">Ordenar por</label>
       <select id="character-sort" class="form-select mb-2" [ngModel]="sortBy" (ngModelChange)="onSortChange($event)" aria-describedby="sort-help">
         <option value="original">Orden original</option>
