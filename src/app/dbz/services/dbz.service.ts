@@ -1,41 +1,65 @@
 import { Injectable } from '@angular/core';
 import { v4 as uuid } from 'uuid';
-
-
 import { Character } from '../interfaces/character.interface';
 
-@Injectable({
-  providedIn: 'root'
-})
+export const CHARACTER_STORAGE_KEY = 'dbz.characters.v1';
+export function isValidCharacter(value: unknown): value is Character {
+  if (!value || typeof value !== 'object') return false;
+  const c = value as Character;
+  return typeof c.name === 'string' && c.name.trim().length > 0
+    && c.name.trim().length <= 80 && Number.isSafeInteger(c.power) && c.power >= 0;
+}
+
+@Injectable({ providedIn: 'root' })
 export class DbzService {
+  public storageWarning = '';
+  private items: Character[] = this.load();
+  get characters(): Character[] { return this.items.map(c => ({ ...c })); }
 
-  public characters: Character[] = [{
-    id: uuid(),
-    name: 'Krillin',
-    power: 1000
-  },{
-    id: uuid(),
-    name: 'Goku',
-    power: 9500
-  },{
-    id: uuid(),
-    name: 'Vegeta',
-    power: 7500
-  }];
-
-
-  addCharacter( character: Character ):void {
-
-    const newCharacter: Character = { id: uuid(), ...character };
-
-    this.characters.push(newCharacter);
+  addCharacter(c: Character): boolean {
+    if (!isValidCharacter(c)) return false;
+    this.items = [...this.items, { id: uuid(), name: c.name.trim(), power: c.power }];
+    this.save();
+    return true;
   }
-
-  // onDeleteCharacter( index:number ) {
-  // this.characters.splice(index,1);
-  deleteCharacterById( id:string ) {
-    this.characters = this.characters.filter( character => character.id !== id );
+  updateCharacter(c: Character): boolean {
+    if (!isValidCharacter(c) || !this.items.some(item => item.id === c.id)) return false;
+    this.items = this.items.map(item => item.id === c.id
+      ? { id: item.id, name: c.name.trim(), power: c.power } : item);
+    this.save();
+    return true;
   }
-
-
+  deleteCharacterById(id: string): void {
+    this.items = this.items.filter(c => c.id !== id);
+    this.save();
+  }
+  private load(): Character[] {
+    try {
+      const stored = localStorage.getItem(CHARACTER_STORAGE_KEY);
+      if (stored !== null) {
+        const parsed: unknown = JSON.parse(stored);
+        if (!Array.isArray(parsed) || !parsed.every(item => isValidCharacter(item)
+          && typeof item.id === 'string' && item.id.length > 0)
+          || new Set(parsed.map(item => item.id)).size !== parsed.length) {
+          throw new Error('Invalid saved characters');
+        }
+        return parsed.map(item => ({ id: item.id, name: item.name.trim(), power: item.power }));
+      }
+    } catch {
+      this.storageWarning = 'No se pudieron cargar los datos guardados. Se muestran los personajes de ejemplo.';
+    }
+    return [
+      { id: uuid(), name: 'Krillin', power: 1000 },
+      { id: uuid(), name: 'Goku', power: 9500 },
+      { id: uuid(), name: 'Vegeta', power: 7500 }
+    ];
+  }
+  private save(): void {
+    try {
+      localStorage.setItem(CHARACTER_STORAGE_KEY, JSON.stringify(this.items));
+      this.storageWarning = '';
+    } catch {
+      this.storageWarning = 'Los cambios solo están en esta sesión: el navegador no permitió guardarlos.';
+    }
+  }
 }

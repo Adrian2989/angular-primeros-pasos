@@ -1,27 +1,39 @@
-# Bases de Angular
+# DBZ · Gestor de personajes
 
-This project was generated with [Angular CLI](https://github.com/angular/angular-cli) version 15.0.4.
+Proyecto educativo de Angular basado en el repositorio de Adrian2989.
+Permite crear, editar, buscar y eliminar personajes con nombre y nivel de poder.
 
-## Development server
+## Ejecutar
+1. Instala las dependencias con `npm ci`.
+2. Inicia la aplicación con `npm start`.
+3. Abre la dirección que indique Angular, normalmente http://localhost:4200.
 
-Run `ng serve` for a dev server. Navigate to `http://localhost:4200/`. The application will automatically reload if you change any of the source files.
+El proyecto conserva Angular 15 del repositorio original. Para contribuciones se recomienda
+Node.js 18 y npm 9, compatibles con esa versión. Node.js 18 es una versión histórica:
+antes de un despliegue público, planifica la actualización de Angular y Node a versiones mantenidas.
 
-## Code scaffolding
+## Comportamiento
+- Los cambios se guardan en localStorage en este navegador y origen; no hay servidor ni sincronización.
+- El nombre debe contener de 1 a 80 caracteres después de quitar espacios al principio y al final.
+- El poder debe ser un entero entre 0 y 9007199254740991.
+- Buscar no distingue mayúsculas de minúsculas.
+- Cancelar una edición conserva los datos originales.
+- Si el almacenamiento está bloqueado o lleno, se avisa y los cambios se conservan solo durante la sesión.
+- Si el contenido guardado está dañado, se muestran los ejemplos y un aviso. Un cambio posterior reemplaza ese contenido.
+- Eliminar es inmediato. No existe papelera.
+- Bootstrap se carga desde un CDN y requiere conexión para mostrar sus estilos.
 
-Run `ng generate component component-name` to generate a new component. You can also use `ng generate directive|pipe|service|class|guard|interface|enum|module`.
+## Verificar
+- Compilación: `npm run build`.
+- Pruebas: `npm test -- --watch=false --browsers=ChromeHeadless`.
 
-## Build
+Las pruebas cubren almacenamiento, recuperación ante errores, validación, búsqueda,
+alta, edición, cancelación y eliminación desde los controles de la aplicación.
 
-Run `ng build` to build the project. The build artifacts will be stored in the `dist/` directory.
+## Colaborar
+Consulta [CONTRIBUTING.md](CONTRIBUTING.md).
+Esta copia prepara mejoras para que el mantenedor original las revise: no implica que las haya aceptado.
 
-## Running unit tests
-
-Run `ng test` to execute the unit tests via [Karma](https://karma-runner.github.io).
-
-## Running end-to-end tests
-
-Run `ng e2e` to execute the end-to-end tests via a platform of your choice. To use this command, you need to first add a package that implements end-to-end testing capabilities.
-
-## Further help
-
-To get more help on the Angular CLI use `ng help` or go check out the [Angular CLI Overview and Command Reference](https://angular.io/cli) page.
+## Licencia
+No se encontró un archivo de licencia en el repositorio original al preparar esta copia.
+El propietario debe elegir y aprobar una licencia antes de presentar el proyecto como software de código abierto con permisos de reutilización explícitos.

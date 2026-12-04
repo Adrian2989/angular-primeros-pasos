@@ -1,27 +1,13 @@
-<h4>Listado</h4>
+<p *ngIf="characterList.length === 0">No hay personajes para mostrar. Agrega uno o cambia la búsqueda.</p>
 <ul class="list-group">
-  <li *ngFor="
-    let character of characterList;
-    let i = index;
-    let isFirst = first;
-    let isLast = last;
-    let isEven = even;
-    let isOdd = odd;
-  "
-    class="list-group-item d-flex justify-content-between align-items-center"
-    [ngClass]="{
-      'list-group-item-dark': isLast,
-      'list-group-item-primary': isEven
-    }">
-
-    <div>
-        <span class="text-primary"> {{ i + 1 }}. </span>
-        <span>{{ character.name }} - </span>
-        <strong>Power: </strong>
-        <span>{{ character.power }}</span>
+  <li *ngFor="let character of characterList; trackBy: trackCharacter"
+    class="list-group-item d-flex flex-wrap gap-2 justify-content-between align-items-center">
+    <div><strong>{{ character.name }}</strong><br><span>Poder: {{ character.power | number:'1.0-0' }}</span></div>
+    <div class="d-flex gap-2">
+      <button type="button" class="btn btn-outline-primary" [attr.aria-label]="'Editar a ' + character.name"
+        (click)="onEdit.emit(character)">Editar</button>
+      <button type="button" class="btn btn-outline-danger" [attr.aria-label]="'Eliminar a ' + character.name"
+        (click)="onDeleteCharacter(character.id)">Eliminar</button>
     </div>
-
-    <button (click)="onDeleteCharacter( character.id )" class="btn btn-danger">X</button>
-
   </li>
 </ul>
