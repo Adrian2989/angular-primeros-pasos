@@ -17,6 +17,12 @@ antes de un despliegue público, planifica la actualización de Angular y Node a
 - El nombre debe contener de 1 a 80 caracteres después de quitar espacios al principio y al final.
 - El poder debe ser un entero entre 0 y 9007199254740991.
 - Buscar no distingue mayúsculas de minúsculas.
+- El listado muestra hasta 20 personajes por página. **Anterior** y **Siguiente** permiten
+  recorrer todos los resultados, con un contador de rango y página. Buscar u ordenar vuelve
+  a la primera página y se aplica al equipo completo. Al editar o recuperar un personaje se
+  muestra su página si coincide con la búsqueda. Eliminar el último personaje de una página
+  vacía vuelve a la página anterior. La página seleccionada no se guarda al recargar.
+  Las copias de seguridad incluyen todo el equipo, no solo la página visible.
 - **Ordenar por** permite ver el listado por nombre (A a Z o Z a A), por poder
   (mayor a menor o menor a mayor) o en su orden original. Se combina con la búsqueda.
   Los nombres siguen la ordenación del español y los números del nombre se ordenan naturalmente
