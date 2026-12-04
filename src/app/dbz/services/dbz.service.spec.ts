@@ -122,4 +122,82 @@ describe('DbzService persistence and validation', () => {
     expect(service.characters).toEqual(original);
     expect(service.storageWarning).toContain('sesión');
   });
+
+  it('rejects an outdated edit before overwriting another tab and resumes after explicit reload', () => {
+    const first = new DbzService();
+    first.addCharacter({ name: 'Bulma', power: 0 });
+    const second = new DbzService();
+    const goku = first.characters.find(c => c.name === 'Goku')!;
+    second.updateCharacter({ ...goku, power: 123 });
+    const latest = localStorage.getItem(CHARACTER_STORAGE_KEY);
+    expect(first.updateCharacter({ ...goku, power: 456 })).toBeFalse();
+    expect(first.storageConflict).toBeTrue();
+    expect(first.characters.find(c => c.id === goku.id)?.power).toBe(9500);
+    expect(localStorage.getItem(CHARACTER_STORAGE_KEY)).toBe(latest);
+    expect(first.reloadFromStorage()).toBeTrue();
+    expect(first.storageConflict).toBeFalse();
+    expect(first.characters.find(c => c.id === goku.id)?.power).toBe(123);
+    expect(first.updateCharacter({ ...goku, power: 456 })).toBeTrue();
+    expect(new DbzService().characters.find(c => c.id === goku.id)?.power).toBe(456);
+  });
+
+  it('blocks additions, batch imports, deletions and undo without consuming history', () => {
+    const first = new DbzService();
+    first.deleteCharacterById(first.characters[0].id!);
+    const second = new DbzService();
+    second.addCharacter({ name: 'Bulma', power: 0 });
+    const before = first.characters;
+    const stored = localStorage.getItem(CHARACTER_STORAGE_KEY);
+    expect(first.addCharacter({ name: 'Trunks', power: 100 })).toBeFalse();
+    expect(first.addCharacters([{ name: 'Gohan', power: 100 }])).toBeFalse();
+    expect(first.deleteCharacterById(before[0].id!)).toBeFalse();
+    expect(first.undoLastDeletion()).toBeNull();
+    expect(first.undoCount).toBe(1);
+    expect(first.characters).toEqual(before);
+    expect(localStorage.getItem(CHARACTER_STORAGE_KEY)).toBe(stored);
+    expect(first.reloadFromStorage()).toBeTrue();
+    expect(first.undoCount).toBe(0);
+  });
+
+  it('loads an empty team after another tab removes saved data', () => {
+    const service = new DbzService();
+    service.addCharacter({ name: 'Bulma', power: 0 });
+    localStorage.removeItem(CHARACTER_STORAGE_KEY);
+    expect(service.checkForExternalChanges()).toBeFalse();
+    expect(service.reloadFromStorage()).toBeTrue();
+    expect(service.characters).toEqual([]);
+    expect(service.addCharacter({ name: 'Gohan', power: 10 })).toBeTrue();
+    expect(new DbzService().characters.map(c => c.name)).toEqual(['Gohan']);
+  });
+
+  it('preserves the current team and conflict flag when the new saved data is malformed', () => {
+    const service = new DbzService();
+    const original = service.characters;
+    for (const value of ['broken', '{}', '[{"id":"x","name":"A","power":-1}]']) {
+      localStorage.setItem(CHARACTER_STORAGE_KEY, value);
+      expect(service.checkForExternalChanges()).toBeFalse();
+      expect(service.reloadFromStorage()).toBeFalse();
+      expect(service.characters).toEqual(original);
+      expect(service.storageConflict).toBeTrue();
+      expect(service.storageWarning).toContain('No se pudo cargar');
+      expect(localStorage.getItem(CHARACTER_STORAGE_KEY)).toBe(value);
+    }
+    localStorage.setItem(CHARACTER_STORAGE_KEY, '[]');
+    expect(service.reloadFromStorage()).toBeTrue();
+    expect(service.characters).toEqual([]);
+    expect(service.storageWarning).toBe('');
+  });
+
+  it('keeps changes in memory without writing when storage cannot be checked', () => {
+    const service = new DbzService();
+    const read = spyOn(Storage.prototype, 'getItem').and.throwError('Unavailable');
+    const write = spyOn(Storage.prototype, 'setItem').and.callThrough();
+    expect(service.addCharacter({ name: 'Bulma', power: 0 })).toBeTrue();
+    expect(service.characters.some(c => c.name === 'Bulma')).toBeTrue();
+    expect(service.storageWarning).toContain('solo estarán en esta sesión');
+    expect(write).not.toHaveBeenCalled();
+    read.and.callThrough();
+    expect(service.addCharacter({ name: 'Gohan', power: 1 })).toBeTrue();
+    expect(new DbzService().characters.some(c => c.name === 'Bulma')).toBeTrue();
+  });
 });

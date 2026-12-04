@@ -15,7 +15,7 @@
     <ul><li *ngFor="let character of preview | slice:0:5">{{ character.name }} · Poder: {{ character.power }}</li></ul>
     <p *ngIf="preview.length > 5">Se muestran los primeros 5 personajes.</p>
     <p *ngIf="preview.length === 0">Esta copia está vacía. No hay personajes para agregar.</p>
-    <button type="button" class="btn btn-primary" [disabled]="preview.length === 0" (click)="confirmImport()">Agregar {{ preview.length }} personajes</button>
+    <button type="button" class="btn btn-primary" [disabled]="preview.length === 0 || importDisabled" (click)="confirmImport()">Agregar {{ preview.length }} personajes</button>
     <button type="button" class="btn btn-outline-secondary ms-2" (click)="cancel()">Cancelar importación</button>
   </div>
 </section>

@@ -171,4 +171,59 @@ describe('Character manager user flows', () => {
     await sort('original');
     expect(names()).toEqual(['Krillin', 'Goku', 'Vegeta']);
   });
+
+  it('preserves a submitted draft when a late external change rejects saving', async () => {
+    await input('#character-name', 'Trunks');
+    await input('#character-power', '100');
+    const otherTab = new DbzService();
+    otherTab.addCharacter({ name: 'Bulma', power: 0 });
+    await submit();
+    expect(fixture.componentInstance.storageConflict).toBeTrue();
+    expect((root.querySelector('#character-name') as HTMLInputElement).value).toBe('Trunks');
+    expect((root.querySelector('#character-power') as HTMLInputElement).value).toBe('100');
+    expect((root.querySelector('form button[type="submit"]') as HTMLButtonElement).disabled).toBeTrue();
+    expect(root.querySelector('#conflict-heading')?.textContent).toContain('otra pestaña');
+    expect(new DbzService().characters.some(c => c.name === 'Trunks')).toBeFalse();
+    expect(new DbzService().characters.some(c => c.name === 'Bulma')).toBeTrue();
+    (root.querySelector('#reload-stored-characters') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(fixture.componentInstance.storageConflict).toBeFalse();
+    expect((root.querySelector('#character-name') as HTMLInputElement).value).toBe('');
+    expect(names()).toContain('Bulma');
+    await input('#character-name', 'Gohan');
+    await input('#character-power', '10');
+    await submit();
+    expect(names()).toContain('Gohan');
+    expect((root.querySelector('#character-name') as HTMLInputElement).value).toBe('');
+  });
+
+  it('handles relevant storage events and ignores unrelated keys or session storage', () => {
+    const otherTab = new DbzService();
+    otherTab.addCharacter({ name: 'Bulma', power: 0 });
+    window.dispatchEvent(new StorageEvent('storage', { key: 'unrelated', storageArea: localStorage }));
+    window.dispatchEvent(new StorageEvent('storage', { key: CHARACTER_STORAGE_KEY, storageArea: sessionStorage }));
+    fixture.detectChanges();
+    expect(fixture.componentInstance.storageConflict).toBeFalse();
+    window.dispatchEvent(new StorageEvent('storage', { key: CHARACTER_STORAGE_KEY, storageArea: localStorage }));
+    fixture.detectChanges();
+    expect(fixture.componentInstance.storageConflict).toBeTrue();
+    expect((root.querySelector('[aria-label="Eliminar a Goku"]') as HTMLButtonElement).disabled).toBeTrue();
+    expect(root.querySelector('dbz-backup button')?.textContent).toContain('Descargar');
+    expect((root.querySelector('dbz-backup button') as HTMLButtonElement).disabled).toBeFalse();
+  });
+
+  it('preserves an edit draft when an external update blocks saving', async () => {
+    (root.querySelector('[aria-label="Editar a Goku"]') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    await input('#character-power', '999');
+    const otherTab = new DbzService();
+    otherTab.addCharacter({ name: 'Bulma', power: 0 });
+    await submit();
+    expect((root.querySelector('#character-power') as HTMLInputElement).value).toBe('999');
+    expect(fixture.componentInstance.selectedCharacter?.name).toBe('Goku');
+    expect(new DbzService().characters.find(c => c.name === 'Goku')?.power).toBe(9500);
+  });
 });

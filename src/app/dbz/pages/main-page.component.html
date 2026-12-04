@@ -2,9 +2,15 @@
   <header class="mb-4"><p class="text-muted mb-1">Laboratorio de Angular</p><h1>DBZ · Personajes</h1>
     <p>Organiza tu equipo. Los personajes se guardan en este navegador.</p></header>
   <p *ngIf="storageWarning" role="alert" class="alert alert-warning">{{ storageWarning }}</p>
+  <section *ngIf="storageConflict" role="alert" class="alert alert-warning" aria-labelledby="conflict-heading">
+    <h2 id="conflict-heading">El equipo guardado cambió en otra pestaña</h2>
+    <p>Se pausaron los cambios para evitar sobrescribir esa versión. Puedes descargar una copia de este equipo antes de continuar.</p>
+    <p>Cargar la versión guardada reemplazará el equipo de esta vista, borrará el formulario y reiniciará el historial de eliminaciones.</p>
+    <button id="reload-stored-characters" type="button" class="btn btn-warning" (click)="onReloadStoredCharacters()">Cargar versión guardada</button>
+  </section>
   <p role="status" aria-live="polite">{{ message }}</p>
   <div class="mb-3">
-    <button type="button" class="btn btn-outline-secondary" [disabled]="undoCount === 0"
+    <button type="button" class="btn btn-outline-secondary" [disabled]="undoCount === 0 || storageConflict"
       aria-describedby="undo-help" (click)="onUndoDeletion()">Deshacer última eliminación</button>
     <p id="undo-help" class="text-muted mt-1">{{ undoCount }} eliminaciones recuperables. Se conservan las últimas 20 hasta recargar o cerrar esta página.</p>
   </div>
@@ -23,13 +29,13 @@
       </select>
       <p id="sort-help" class="text-muted">La ordenación cambia la vista, no el orden de tus datos guardados.</p>
       <p class="text-muted">{{ filteredCharacters.length }} de {{ characters.length }} personajes</p>
-      <dbz-list [characterList]="filteredCharacters" (onDelete)="onDeleteCharacter($event)"
+      <dbz-list [characterList]="filteredCharacters" [deletingDisabled]="storageConflict" (onDelete)="onDeleteCharacter($event)"
         (onEdit)="selectedCharacter = $event"></dbz-list>
     </section>
     <section class="col-12 col-lg-5">
-      <dbz-add-character [selectedCharacter]="selectedCharacter" (onNewCharacter)="onNewCharacter($event)"
+      <dbz-add-character [selectedCharacter]="selectedCharacter" [saveVersion]="saveVersion" [savingDisabled]="storageConflict" (onNewCharacter)="onNewCharacter($event)"
         (onUpdateCharacter)="onUpdateCharacter($event)" (onCancel)="selectedCharacter = null"></dbz-add-character>
     </section>
   </div>
-  <dbz-backup></dbz-backup>
+  <dbz-backup [importDisabled]="storageConflict"></dbz-backup>
 </main>

@@ -1,6 +1,6 @@
-import { Component } from '@angular/core';
+import { Component, HostListener } from '@angular/core';
 import { Character } from '../interfaces/character.interface';
-import { DbzService } from '../services/dbz.service';
+import { CHARACTER_STORAGE_KEY, DbzService } from '../services/dbz.service';
 
 type CharacterSort = 'original' | 'name-asc' | 'name-desc' | 'power-asc' | 'power-desc';
 
@@ -10,6 +10,7 @@ export class MainPageComponent {
   public sortBy: CharacterSort = 'original';
   public selectedCharacter: Character | null = null;
   public message = '';
+  public saveVersion = 0;
   private readonly nameOrder = new Intl.Collator('es', { sensitivity: 'base', numeric: true });
   constructor(private dbzService: DbzService) {}
   get characters(): Character[] { return this.dbzService.characters; }
@@ -25,6 +26,20 @@ export class MainPageComponent {
     }
   }
   get storageWarning(): string { return this.dbzService.storageWarning; }
+  get storageConflict(): boolean { return this.dbzService.storageConflict; }
+  @HostListener('window:storage', ['$event'])
+  onStorageChange(event: StorageEvent): void {
+    if (event.key !== CHARACTER_STORAGE_KEY && event.key !== null) return;
+    try { if (event.storageArea !== localStorage) return; }
+    catch { return; }
+    this.dbzService.checkForExternalChanges();
+  }
+  onReloadStoredCharacters(): void {
+    if (!this.dbzService.reloadFromStorage()) return;
+    this.selectedCharacter = null;
+    this.saveVersion++;
+    this.message = 'Se cargó la versión guardada. El formulario y el historial de eliminaciones se reiniciaron.';
+  }
   get undoCount(): number { return this.dbzService.undoCount; }
   onDeleteCharacter(id: string): void {
     if (!this.dbzService.deleteCharacterById(id)) return;
@@ -40,11 +55,15 @@ export class MainPageComponent {
     }
   }
   onNewCharacter(c: Character): void {
-    if (this.dbzService.addCharacter(c)) this.message = 'Personaje agregado.';
+    if (this.dbzService.addCharacter(c)) {
+      this.saveVersion++;
+      this.message = 'Personaje agregado.';
+    }
   }
   onUpdateCharacter(c: Character): void {
     if (this.dbzService.updateCharacter(c)) {
       this.selectedCharacter = null;
+      this.saveVersion++;
       this.message = 'Cambios guardados.';
     }
   }

@@ -1,5 +1,5 @@
 <h2>{{ selectedCharacter ? 'Editar personaje' : 'Agregar personaje' }}</h2>
-<form #characterForm="ngForm" (ngSubmit)="emitCharacter(characterForm)" novalidate>
+<form #characterForm="ngForm" (ngSubmit)="emitCharacter()" novalidate>
   <label for="character-name">Nombre</label>
   <input id="character-name" type="text" [(ngModel)]="character.name" name="name"
     class="form-control mb-3" required maxlength="80" [attr.aria-describedby]="error ? 'character-error' : null">
@@ -8,6 +8,6 @@
     class="form-control mb-3" required min="0" max="9007199254740991" step="1"
     [attr.aria-describedby]="error ? 'character-error' : null">
   <p *ngIf="error" id="character-error" class="text-danger" role="alert">{{ error }}</p>
-  <button type="submit" class="btn btn-primary">{{ selectedCharacter ? 'Guardar cambios' : 'Agregar' }}</button>
+  <button type="submit" class="btn btn-primary" [disabled]="savingDisabled">{{ selectedCharacter ? 'Guardar cambios' : 'Agregar' }}</button>
   <button *ngIf="selectedCharacter" type="button" class="btn btn-outline-secondary ms-2" (click)="onCancel.emit()">Cancelar</button>
 </form>
