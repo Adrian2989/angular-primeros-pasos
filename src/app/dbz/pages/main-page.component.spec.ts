@@ -424,4 +424,91 @@ describe('Character manager user flows', () => {
     expect(fixture.componentInstance.listView.page).toBe(1);
     expect(root.querySelector('#next-page')).toBeNull();
   });
+
+  it('associates the name error only with its field and focuses it on submit', async () => {
+    expect(root.querySelector('#character-name-error')).toBeNull();
+    await input('#character-name', '   ');
+    await submit();
+    const name = root.querySelector('#character-name') as HTMLInputElement;
+    expect(name.getAttribute('aria-invalid')).toBe('true');
+    expect(name.getAttribute('aria-describedby')).toContain('character-name-error');
+    expect(root.querySelector('#character-name-error')?.textContent).toContain('no esté vacío');
+    expect(root.querySelector('#character-power-error')).toBeNull();
+    expect(root.querySelector('#character-power')?.getAttribute('aria-invalid')).toBeNull();
+    expect(document.activeElement).toBe(name);
+    expect(localStorage.getItem(CHARACTER_STORAGE_KEY)).toBeNull();
+  });
+
+  it('explains distinct invalid power values and accepts zero after correction', async () => {
+    await input('#character-name', 'Bulma');
+    for (const [value, message] of [
+      ['', 'Escribe el poder'], ['-1', 'negativo'], ['0.5', 'sin decimales'], ['9007199254740992', 'no puede superar']
+    ]) {
+      await input('#character-power', value);
+      await submit();
+      const power = root.querySelector('#character-power') as HTMLInputElement;
+      expect(power.getAttribute('aria-invalid')).toBe('true');
+      expect(power.getAttribute('aria-describedby')).toContain('character-power-error');
+      expect(root.querySelector('#character-power-error')?.textContent).toContain(message);
+      expect(document.activeElement).toBe(power);
+      expect(names().length).toBe(3);
+    }
+    await input('#character-power', '0');
+    await submit();
+    expect(names()).toContain('Bulma');
+    expect(root.querySelector('#character-power-error')).toBeNull();
+    expect(root.querySelector('#character-name-error')).toBeNull();
+    expect(root.querySelector('#character-error')).toBeNull();
+    expect((root.querySelector('#character-name') as HTMLInputElement).value).toBe('');
+  });
+
+  it('retains an oversized name for correction and saves the valid boundary', async () => {
+    await input('#character-name', 'x'.repeat(81));
+    await submit();
+    expect(root.querySelector('#character-name-error')?.textContent).toContain('máximo 80');
+    expect((root.querySelector('#character-name') as HTMLInputElement).value.length).toBe(81);
+    await input('#character-name', 'x'.repeat(80));
+    expect(root.querySelector('#character-name-error')).toBeNull();
+    await submit();
+    expect(new DbzService().characters.some(character => character.name === 'x'.repeat(80))).toBeTrue();
+  });
+
+  it('clears errors per field as values are corrected without submitting or moving focus', async () => {
+    await input('#character-name', ' ');
+    await input('#character-power', '-1');
+    await submit();
+    expect(root.querySelector('#character-name-error')).not.toBeNull();
+    expect(root.querySelector('#character-power-error')).not.toBeNull();
+    await input('#character-name', 'Bulma');
+    expect(root.querySelector('#character-name-error')).toBeNull();
+    expect(root.querySelector('#character-power-error')).not.toBeNull();
+    const power = root.querySelector('#character-power') as HTMLInputElement;
+    power.focus();
+    await input('#character-power', '0');
+    expect(root.querySelector('#character-power-error')).toBeNull();
+    expect(root.querySelector('#character-error')).toBeNull();
+    expect(document.activeElement).toBe(power);
+    expect((root.querySelector('#character-name') as HTMLInputElement).value).toBe('Bulma');
+    expect(names().length).toBe(3);
+    expect(localStorage.getItem(CHARACTER_STORAGE_KEY)).toBeNull();
+  });
+
+  it('preserves an invalid edit and clears its errors when cancelled', async () => {
+    (root.querySelector('[aria-label="Editar a Goku"]') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    await input('#character-power', '0.5');
+    await submit();
+    expect(root.querySelector('#character-power-error')?.textContent).toContain('sin decimales');
+    expect((root.querySelector('#character-power') as HTMLInputElement).value).toBe('0.5');
+    expect(TestBed.inject(DbzService).characters.find(character => character.name === 'Goku')?.power).toBe(9500);
+    const cancel = Array.from(root.querySelectorAll('button')).find(button => button.textContent?.trim() === 'Cancelar')!;
+    cancel.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(root.querySelector('#character-power-error')).toBeNull();
+    expect(root.querySelector('#character-name-error')).toBeNull();
+    expect(document.activeElement).toBe(root.querySelector('[aria-label="Editar a Goku"]'));
+  });
 });

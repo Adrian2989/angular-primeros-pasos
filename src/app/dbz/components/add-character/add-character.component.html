@@ -2,11 +2,17 @@
 <form #characterForm="ngForm" (ngSubmit)="emitCharacter()" novalidate>
   <label for="character-name">Nombre</label>
   <input #nameInput id="character-name" type="text" [(ngModel)]="character.name" name="name"
-    class="form-control mb-3" required maxlength="80" [attr.aria-describedby]="error ? 'character-error' : null">
+    class="form-control" required [class.is-invalid]="!!nameError" [attr.aria-invalid]="nameError ? 'true' : null"
+    [attr.aria-describedby]="nameError ? 'character-name-help character-name-error' : 'character-name-help'">
+  <p id="character-name-help" class="text-muted">Hasta 80 caracteres, sin contar los espacios al inicio o al final.</p>
+  <p *ngIf="nameError" id="character-name-error" class="text-danger">{{ nameError }}</p>
   <label for="character-power">Poder</label>
-  <input id="character-power" type="number" [(ngModel)]="character.power" name="power"
-    class="form-control mb-3" required min="0" max="9007199254740991" step="1"
-    [attr.aria-describedby]="error ? 'character-error' : null">
+  <input #powerInput id="character-power" type="number" [(ngModel)]="character.power" name="power"
+    class="form-control" required min="0" max="9007199254740991" step="1" [class.is-invalid]="!!powerError"
+    [attr.aria-invalid]="powerError ? 'true' : null"
+    [attr.aria-describedby]="powerError ? 'character-power-help character-power-error' : 'character-power-help'">
+  <p id="character-power-help" class="text-muted">Usa 0 o un número entero positivo, sin decimales.</p>
+  <p *ngIf="powerError" id="character-power-error" class="text-danger">{{ powerError }}</p>
   <p *ngIf="error" id="character-error" class="text-danger" role="alert">{{ error }}</p>
   <button type="submit" class="btn btn-primary" [disabled]="savingDisabled">{{ selectedCharacter ? 'Guardar cambios' : 'Agregar' }}</button>
   <button *ngIf="selectedCharacter" type="button" class="btn btn-outline-secondary ms-2" (click)="onCancel.emit()">Cancelar</button>
