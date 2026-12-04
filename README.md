@@ -16,6 +16,10 @@ antes de un despliegue público, planifica la actualización de Angular y Node a
 - Los cambios se guardan en localStorage en este navegador y origen; no hay servidor ni sincronización.
 - El nombre debe contener de 1 a 80 caracteres después de quitar espacios al principio y al final.
 - El poder debe ser un entero entre 0 y 9007199254740991.
+- Al intentar guardar datos inválidos, el formulario señala el error de cada campo y enfoca
+  el primero que necesita corrección. Los mensajes se actualizan mientras corriges los valores,
+  sin borrar el borrador. Los lectores de pantalla pueden asociar cada error con su campo.
+  Los mismos criterios se aplican al formulario, al almacenamiento y a las importaciones.
 - Buscar no distingue mayúsculas de minúsculas.
 - El listado muestra hasta 20 personajes por página. **Anterior** y **Siguiente** permiten
   recorrer todos los resultados, con un contador de rango y página. Buscar u ordenar vuelve

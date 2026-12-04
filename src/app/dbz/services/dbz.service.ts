@@ -1,15 +1,12 @@
 import { Injectable } from '@angular/core';
 import { v4 as uuid } from 'uuid';
 import { Character } from '../interfaces/character.interface';
+import { isValidCharacter } from '../validators/character-validation';
+
+export { isValidCharacter } from '../validators/character-validation';
 
 export const CHARACTER_STORAGE_KEY = 'dbz.characters.v1';
 export const MAX_UNDO_DELETIONS = 20;
-export function isValidCharacter(value: unknown): value is Character {
-  if (!value || typeof value !== 'object') return false;
-  const c = value as Character;
-  return typeof c.name === 'string' && c.name.trim().length > 0
-    && c.name.trim().length <= 80 && Number.isSafeInteger(c.power) && c.power >= 0;
-}
 
 @Injectable({ providedIn: 'root' })
 export class DbzService {
