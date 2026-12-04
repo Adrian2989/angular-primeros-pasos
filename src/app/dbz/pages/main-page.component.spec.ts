@@ -98,16 +98,16 @@ describe('Character manager user flows', () => {
     expect(fixture.componentInstance.listView.page).toBe(1);
     await jumpToPage(3);
     expect(names()[0]).toBe('Personaje 061');
-    await input('#character-search', 'Personaje 0');
+    await input('#character-search', 'Personaje 1');
     fixture.detectChanges();
     await fixture.whenStable();
     fixture.detectChanges();
     const select = root.querySelector('#character-page') as HTMLSelectElement;
-    expect(select.options.length).toBe(5);
+    expect(select.options.length).toBe(2);
     expect(select.selectedOptions[0].textContent?.trim()).toBe('1');
     await pageEdge('last');
-    expect(names()[0]).toBe('Personaje 019');
-    expect(fixture.componentInstance.query).toBe('Personaje 0');
+    expect(names()[0]).toBe('Personaje 001');
+    expect(fixture.componentInstance.query).toBe('Personaje 1');
     expect(fixture.componentInstance.sortBy).toBe('power-desc');
     await input('#character-search', 'Personaje 101');
     fixture.detectChanges();
@@ -160,6 +160,67 @@ describe('Character manager user flows', () => {
     expect(fixture.componentInstance.characterForm?.hasUnsavedChanges).toBeTrue();
     expect(window.confirm).not.toHaveBeenCalled();
     expect(localStorage.getItem(CHARACTER_STORAGE_KEY)).toBe(stored);
+  });
+
+  it('searches accented names by unordered words across sorted pages without changing names or a draft', async () => {
+    seedTeam(45);
+    const service = TestBed.inject(DbzService);
+    service.characters.forEach(character => service.updateCharacter({
+      ...character, name: character.name.replace('Personaje', 'Guardián Gokú')
+    }));
+    fixture.detectChanges();
+    const stored = localStorage.getItem(CHARACTER_STORAGE_KEY);
+    await input('#character-name', 'Borrador pendiente');
+    await input('#character-search', ' GOKU   guardian ');
+    await sort('power-desc');
+    expect(fixture.componentInstance.listView.matches).toBe(45);
+    await jumpToPage(3);
+    expect(names()).toEqual(['Guardián Gokú 005', 'Guardián Gokú 004', 'Guardián Gokú 003', 'Guardián Gokú 002', 'Guardián Gokú 001']);
+    await input('#character-search', '045 guardian goku');
+    fixture.detectChanges();
+    expect(names()).toEqual(['Guardián Gokú 045']);
+    expect(fixture.componentInstance.listView.page).toBe(1);
+    expect(root.querySelector('#character-search')?.getAttribute('aria-describedby')).toBe('search-help');
+    expect((root.querySelector('#character-name') as HTMLInputElement).value).toBe('Borrador pendiente');
+    expect(window.confirm).not.toHaveBeenCalled();
+    expect(localStorage.getItem(CHARACTER_STORAGE_KEY)).toBe(stored);
+  });
+
+  it('returns focus to an edited match with the new search rules and to search when the name stops matching', async () => {
+    TestBed.inject(DbzService).addCharacter({ name: 'José del Río', power: 10 });
+    await input('#character-search', 'rio jose');
+    fixture.detectChanges();
+    (root.querySelector('[aria-label="Editar a José del Río"]') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    await input('#character-power', '42');
+    await submit();
+    expect(names()).toEqual(['José del Río']);
+    expect(document.activeElement).toBe(root.querySelector('[aria-label="Editar a José del Río"]'));
+    (root.querySelector('[aria-label="Editar a José del Río"]') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    await input('#character-name', 'José de la Montaña');
+    await submit();
+    expect(names()).toEqual([]);
+    expect(document.activeElement).toBe(root.querySelector('#character-search'));
+    expect(new DbzService().characters.some(c => c.name === 'José de la Montaña')).toBeTrue();
+  });
+
+  it('restores an accented search match without incorrectly reporting that it is hidden', async () => {
+    TestBed.inject(DbzService).addCharacter({ name: 'José del Río', power: 10 });
+    await input('#character-search', 'rio jose');
+    fixture.detectChanges();
+    (root.querySelector('[aria-label="Eliminar a José del Río"]') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    const undo = Array.from(root.querySelectorAll('button')).find(button => button.textContent?.trim() === 'Deshacer última eliminación')!;
+    undo.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(names()).toEqual(['José del Río']);
+    expect(fixture.componentInstance.message).toBe('Se restauró José del Río.');
+    expect(document.activeElement).toBe(root.querySelector('[aria-label="Editar a José del Río"]'));
+    expect(fixture.componentInstance.query).toBe('rio jose');
   });
 
   it('adds, searches, edits and deletes through the rendered controls', async () => {

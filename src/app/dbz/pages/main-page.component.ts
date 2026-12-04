@@ -3,6 +3,7 @@ import { Character } from '../interfaces/character.interface';
 import { CHARACTER_STORAGE_KEY, DbzService } from '../services/dbz.service';
 import { AddCharacterComponent } from '../components/add-character/add-character.component';
 import { ListComponent } from '../components/list/list.component';
+import { createCharacterNameMatcher } from '../utils/character-search';
 
 type CharacterSort = 'original' | 'name-asc' | 'name-desc' | 'power-asc' | 'power-desc';
 
@@ -100,8 +101,8 @@ export class MainPageComponent implements AfterViewChecked, OnDestroy {
   }
   get characters(): Character[] { return this.dbzService.characters; }
   get filteredCharacters(): Character[] {
-    const query = this.query.trim().toLocaleLowerCase('es');
-    const characters = this.characters.filter(c => c.name.toLocaleLowerCase('es').includes(query));
+    const matchesName = createCharacterNameMatcher(this.query);
+    const characters = this.characters.filter(c => matchesName(c.name));
     switch (this.sortBy) {
       case 'name-asc': return characters.sort((a, b) => this.nameOrder.compare(a.name, b.name));
       case 'name-desc': return characters.sort((a, b) => this.nameOrder.compare(b.name, a.name));
@@ -148,7 +149,7 @@ export class MainPageComponent implements AfterViewChecked, OnDestroy {
     if (!restored) return;
     this.message = 'Se restauró ' + restored.name + '.';
     this.returnToCharacter(restored.id);
-    if (this.query.trim() && !restored.name.toLocaleLowerCase('es').includes(this.query.trim().toLocaleLowerCase('es'))) {
+    if (!createCharacterNameMatcher(this.query)(restored.name)) {
       this.message += ' Cambia la búsqueda para verlo en el listado.';
     }
   }
