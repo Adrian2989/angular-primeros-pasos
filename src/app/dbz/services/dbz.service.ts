@@ -17,8 +17,12 @@ export class DbzService {
   get characters(): Character[] { return this.items.map(c => ({ ...c })); }
 
   addCharacter(c: Character): boolean {
-    if (!isValidCharacter(c)) return false;
-    this.items = [...this.items, { id: uuid(), name: c.name.trim(), power: c.power }];
+    return this.addCharacters([c]);
+  }
+  addCharacters(characters: Character[]): boolean {
+    if (!characters.length || !characters.every(isValidCharacter)) return false;
+    const additions = characters.map(c => ({ id: uuid(), name: c.name.trim(), power: c.power }));
+    this.items = [...this.items, ...additions];
     this.save();
     return true;
   }
