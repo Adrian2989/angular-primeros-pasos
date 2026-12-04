@@ -1,18 +1,20 @@
-<h1>DBZ Personajes</h1>
-<hr>
-
-<div class="row">
-  <div class="col">
-
-    <!-- onDelete -->
-    <dbz-list [characterList]="characters"
-              (onDelete)="onDeleteCharacter($event)"></dbz-list>
+<main>
+  <header class="mb-4"><p class="text-muted mb-1">Laboratorio de Angular</p><h1>DBZ · Personajes</h1>
+    <p>Organiza tu equipo. Los personajes se guardan en este navegador.</p></header>
+  <p *ngIf="storageWarning" role="alert" class="alert alert-warning">{{ storageWarning }}</p>
+  <p role="status" aria-live="polite">{{ message }}</p>
+  <div class="row g-4">
+    <section class="col-12 col-lg-7" aria-labelledby="list-heading">
+      <h2 id="list-heading">Tu equipo</h2>
+      <label for="character-search">Buscar por nombre</label>
+      <input id="character-search" class="form-control mb-2" type="search" [(ngModel)]="query">
+      <p class="text-muted">{{ filteredCharacters.length }} de {{ characters.length }} personajes</p>
+      <dbz-list [characterList]="filteredCharacters" (onDelete)="onDeleteCharacter($event)"
+        (onEdit)="selectedCharacter = $event"></dbz-list>
+    </section>
+    <section class="col-12 col-lg-5">
+      <dbz-add-character [selectedCharacter]="selectedCharacter" (onNewCharacter)="onNewCharacter($event)"
+        (onUpdateCharacter)="onUpdateCharacter($event)" (onCancel)="selectedCharacter = null"></dbz-add-character>
+    </section>
   </div>
-
-  <div class="col">
-    <!-- add-character -->
-    <dbz-add-character (onNewCharacter)="onNewCharacter($event)" ></dbz-add-character>
-
-
-  </div>
-</div>
+</main>
