@@ -25,6 +25,35 @@
       <label for="character-search">Buscar por nombre</label>
       <input #searchInput id="character-search" class="form-control mb-2" type="search" [ngModel]="query" (ngModelChange)="onQueryChange($event)" aria-describedby="search-help">
       <p id="search-help" class="text-muted">Escribe una o varias palabras, en cualquier orden. No distingue mayúsculas ni tildes; ñ y n son diferentes. Por ejemplo, «rio jose» encuentra «José del Río».</p>
+      <form id="power-filter" class="mb-3" (ngSubmit)="onApplyPowerRange()">
+        <fieldset aria-describedby="power-filter-help">
+          <legend class="h5">Filtrar por poder</legend>
+          <div class="row g-2 mb-2">
+            <div class="col-12 col-sm-6">
+              <label for="minimum-power">Poder mínimo</label>
+              <input #minimumPowerInput id="minimum-power" name="minimumPower" class="form-control" type="text" inputmode="numeric"
+                [(ngModel)]="minimumPower" [attr.aria-invalid]="invalidPowerLimit === 'minimum' ? 'true' : null"
+                [attr.aria-describedby]="invalidPowerLimit === 'minimum' ? 'power-filter-help power-filter-error' : 'power-filter-help'">
+            </div>
+            <div class="col-12 col-sm-6">
+              <label for="maximum-power">Poder máximo</label>
+              <input #maximumPowerInput id="maximum-power" name="maximumPower" class="form-control" type="text" inputmode="numeric"
+                [(ngModel)]="maximumPower" [attr.aria-invalid]="invalidPowerLimit === 'maximum' ? 'true' : null"
+                [attr.aria-describedby]="invalidPowerLimit === 'maximum' ? 'power-filter-help power-filter-error' : 'power-filter-help'">
+            </div>
+          </div>
+          <p id="power-filter-help" class="text-muted">Límites incluidos. Usa enteros desde 0; deja un campo vacío para no limitar ese extremo. Pulsa Aplicar rango para actualizar los resultados.</p>
+          <p *ngIf="powerFilterError" id="power-filter-error" role="alert" class="text-danger">{{ powerFilterError }} Se conserva el rango aplicado anteriormente.</p>
+          <div class="d-flex flex-wrap gap-2">
+            <button type="submit" class="btn btn-outline-primary">Aplicar rango</button>
+            <button id="clear-power-filter" type="button" class="btn btn-outline-secondary" (click)="onClearPowerRange()">Quitar filtro de poder</button>
+          </div>
+          <p id="applied-power-range" role="status" aria-live="polite" class="mt-2">
+            <ng-container *ngIf="appliedPowerRange as range; else noPowerRange">Rango aplicado: desde {{ range.minimum ?? 'sin mínimo' }} hasta {{ range.maximum ?? 'sin máximo' }}.</ng-container>
+            <ng-template #noPowerRange>Sin filtro de poder.</ng-template>
+          </p>
+        </fieldset>
+      </form>
       <label for="character-sort">Ordenar por</label>
       <select id="character-sort" class="form-select mb-2" [ngModel]="sortBy" (ngModelChange)="onSortChange($event)" aria-describedby="sort-help">
         <option value="original">Orden original</option>

@@ -25,7 +25,7 @@ describe('Character manager user flows', () => {
     await fixture.whenStable();
   }
   async function submit(): Promise<void> {
-    root.querySelector('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    root.querySelector('dbz-add-character form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
     fixture.detectChanges();
     await fixture.whenStable();
     fixture.detectChanges();
@@ -36,6 +36,14 @@ describe('Character manager user flows', () => {
     select.dispatchEvent(new Event('change'));
     fixture.detectChanges();
     await fixture.whenStable();
+  }
+  async function applyPowerRange(minimum: string, maximum: string): Promise<void> {
+    await input('#minimum-power', minimum);
+    await input('#maximum-power', maximum);
+    root.querySelector('#power-filter')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
   }
   function names(): (string | null)[] {
     return Array.from(root.querySelectorAll('dbz-list li strong')).map(element => element.textContent);
@@ -348,6 +356,140 @@ describe('Character manager user flows', () => {
     expect(names()).toContain('Bulma');
   });
 
+  it('combines inclusive power limits with search, sorting and whole-team pagination without changing saved data', async () => {
+    seedTeam(85);
+    const stored = localStorage.getItem(CHARACTER_STORAGE_KEY);
+    await input('#character-search', 'personaje');
+    await sort('power-desc');
+    await jumpToPage(4);
+    await applyPowerRange('21', '65');
+    expect(fixture.componentInstance.listView.matches).toBe(45);
+    expect(fixture.componentInstance.listView.page).toBe(1);
+    expect(names()[0]).toBe('Personaje 065');
+    expect(names().length).toBe(20);
+    expect(document.activeElement).toBe(root.querySelector('#page-summary'));
+    await pageEdge('last');
+    expect(names()).toEqual(['Personaje 025', 'Personaje 024', 'Personaje 023', 'Personaje 022', 'Personaje 021']);
+    expect(root.querySelector('#applied-power-range')?.textContent).toContain('desde 21 hasta 65');
+    expect(TestBed.inject(CharacterBackupService).parse(TestBed.inject(CharacterBackupService).serialize()).length).toBe(85);
+    expect(localStorage.getItem(CHARACTER_STORAGE_KEY)).toBe(stored);
+  });
+
+  it('supports zero, exact values, either open limit and the largest safe integer', async () => {
+    const service = TestBed.inject(DbzService);
+    service.addCharacters([{ name: 'Bulma', power: 0 }, { name: 'Máximo', power: Number.MAX_SAFE_INTEGER }]);
+    fixture.detectChanges();
+    await applyPowerRange('0', '0');
+    expect(names()).toEqual(['Bulma']);
+    await applyPowerRange('', '0');
+    expect(names()).toEqual(['Bulma']);
+    await applyPowerRange(String(Number.MAX_SAFE_INTEGER), '');
+    expect(names()).toEqual(['Máximo']);
+    await applyPowerRange(' 07500 ', '07500');
+    expect(names()).toEqual(['Vegeta']);
+    await applyPowerRange('', '');
+    expect(names().length).toBe(5);
+    expect(root.querySelector('#applied-power-range')?.textContent).toContain('Sin filtro de poder');
+  });
+
+  it('rejects invalid limits while preserving the applied range and focusing the invalid field', async () => {
+    await applyPowerRange('5000', '10000');
+    const original = names();
+    for (const value of ['-1', '1.5', '1e3', 'Infinity', 'abc', '9007199254740992']) {
+      await applyPowerRange(value, '10000');
+      expect(names()).withContext(value).toEqual(original);
+      expect(root.querySelector('#power-filter-error')?.textContent).toContain('Se conserva el rango');
+      expect(root.querySelector('#minimum-power')?.getAttribute('aria-invalid')).toBe('true');
+      expect(root.querySelector('#minimum-power')?.getAttribute('aria-describedby')).toContain('power-filter-error');
+      expect(document.activeElement).toBe(root.querySelector('#minimum-power'));
+      expect((root.querySelector('#minimum-power') as HTMLInputElement).value).toBe(value);
+    }
+    await applyPowerRange('5000', '-1');
+    expect(names()).toEqual(original);
+    expect(document.activeElement).toBe(root.querySelector('#maximum-power'));
+    expect(localStorage.getItem(CHARACTER_STORAGE_KEY)).toBeNull();
+  });
+
+  it('keeps the previous range for reversed limits and applies corrected limits only on submit', async () => {
+    await applyPowerRange('5000', '10000');
+    await input('#minimum-power', '10000');
+    await input('#maximum-power', '5000');
+    expect(names()).toEqual(['Goku', 'Vegeta']);
+    root.querySelector('#power-filter')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(names()).toEqual(['Goku', 'Vegeta']);
+    expect(root.querySelector('#power-filter-error')?.textContent).toContain('igual o mayor');
+    expect(document.activeElement).toBe(root.querySelector('#maximum-power'));
+    await applyPowerRange('10000', '10000');
+    expect(root.querySelector('#power-filter-error')).toBeNull();
+    expect(names()).toEqual([]);
+    expect(fixture.componentInstance.listView.matches).toBe(0);
+    expect(root.querySelector('#page-summary')?.textContent).toContain('Mostrando 0 a 0 de 0');
+  });
+
+  it('clears only the power range while preserving search, order and an edited draft', async () => {
+    seedTeam(41);
+    (root.querySelector('[aria-label="Editar a Personaje 001"]') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    await input('#character-name', 'Borrador pendiente');
+    await input('#character-search', 'personaje');
+    await sort('power-desc');
+    const stored = localStorage.getItem(CHARACTER_STORAGE_KEY);
+    await applyPowerRange('21', '41');
+    await pageEdge('last');
+    (root.querySelector('#clear-power-filter') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(fixture.componentInstance.listView.page).toBe(1);
+    expect(fixture.componentInstance.listView.matches).toBe(41);
+    expect(fixture.componentInstance.query).toBe('personaje');
+    expect(fixture.componentInstance.sortBy).toBe('power-desc');
+    expect((root.querySelector('#minimum-power') as HTMLInputElement).value).toBe('');
+    expect((root.querySelector('#maximum-power') as HTMLInputElement).value).toBe('');
+    expect((root.querySelector('#character-name') as HTMLInputElement).value).toBe('Borrador pendiente');
+    expect(fixture.componentInstance.selectedCharacter?.name).toBe('Personaje 001');
+    expect(window.confirm).not.toHaveBeenCalled();
+    expect(localStorage.getItem(CHARACTER_STORAGE_KEY)).toBe(stored);
+  });
+
+  it('saves an edited character outside the applied power range and returns focus to search', async () => {
+    TestBed.inject(DbzService).addCharacter({ name: 'Bulma', power: 10 });
+    fixture.detectChanges();
+    await applyPowerRange('0', '10');
+    (root.querySelector('[aria-label="Editar a Bulma"]') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    await input('#character-power', '11');
+    await submit();
+    expect(names()).toEqual([]);
+    expect(document.activeElement).toBe(root.querySelector('#character-search'));
+    expect(new DbzService().characters.find(c => c.name === 'Bulma')?.power).toBe(11);
+  });
+
+  it('restores a character outside the power range and explains how to reveal it', async () => {
+    TestBed.inject(DbzService).addCharacter({ name: 'Bulma', power: 10 });
+    fixture.detectChanges();
+    await applyPowerRange('0', '10');
+    (root.querySelector('[aria-label="Eliminar a Bulma"]') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    await applyPowerRange('20', '30');
+    const undo = Array.from(root.querySelectorAll('button')).find(button => button.textContent?.trim() === 'Deshacer última eliminación')!;
+    undo.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(names()).toEqual([]);
+    expect(fixture.componentInstance.message).toContain('rango de poder');
+    expect(document.activeElement).toBe(root.querySelector('#character-search'));
+    expect(new DbzService().characters.some(c => c.name === 'Bulma')).toBeTrue();
+    (root.querySelector('#clear-power-filter') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(names()).toContain('Bulma');
+  });
+
   it('adds, searches, edits and deletes through the rendered controls', async () => {
     await input('#character-name', 'Bulma');
     await input('#character-power', '0');
@@ -491,7 +633,7 @@ describe('Character manager user flows', () => {
     expect(fixture.componentInstance.storageConflict).toBeTrue();
     expect((root.querySelector('#character-name') as HTMLInputElement).value).toBe('Trunks');
     expect((root.querySelector('#character-power') as HTMLInputElement).value).toBe('100');
-    expect((root.querySelector('form button[type="submit"]') as HTMLButtonElement).disabled).toBeTrue();
+    expect((root.querySelector('dbz-add-character form button[type="submit"]') as HTMLButtonElement).disabled).toBeTrue();
     expect(root.querySelector('#conflict-heading')?.textContent).toContain('otra pestaña');
     expect(new DbzService().characters.some(c => c.name === 'Trunks')).toBeFalse();
     expect(new DbzService().characters.some(c => c.name === 'Bulma')).toBeTrue();
