@@ -1,6 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { DbzModule } from '../dbz.module';
-import { CHARACTER_STORAGE_KEY } from '../services/dbz.service';
+import { CHARACTER_STORAGE_KEY, DbzService } from '../services/dbz.service';
 import { MainPageComponent } from './main-page.component';
 
 describe('Character manager user flows', () => {
@@ -27,6 +27,16 @@ describe('Character manager user flows', () => {
     fixture.detectChanges();
     await fixture.whenStable();
     fixture.detectChanges();
+  }
+  async function sort(value: string): Promise<void> {
+    const select = root.querySelector('#character-sort') as HTMLSelectElement;
+    select.value = value;
+    select.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+    await fixture.whenStable();
+  }
+  function names(): (string | null)[] {
+    return Array.from(root.querySelectorAll('dbz-list li strong')).map(element => element.textContent);
   }
   it('adds, searches, edits and deletes through the rendered controls', async () => {
     await input('#character-name', 'Bulma');
@@ -93,5 +103,72 @@ describe('Character manager user flows', () => {
     expect(root.querySelector('[role="status"]')?.textContent).toContain('Cambia la búsqueda');
     await input('#character-search', '');
     expect(root.querySelectorAll('dbz-list li').length).toBe(3);
+  });
+
+  it('sorts by name and numeric power in both directions through the dropdown', async () => {
+    await sort('name-asc');
+    expect(names()).toEqual(['Goku', 'Krillin', 'Vegeta']);
+    await sort('name-desc');
+    expect(names()).toEqual(['Vegeta', 'Krillin', 'Goku']);
+    await sort('power-asc');
+    expect(names()).toEqual(['Krillin', 'Vegeta', 'Goku']);
+    await sort('power-desc');
+    expect(names()).toEqual(['Goku', 'Vegeta', 'Krillin']);
+  });
+
+  it('combines search with sorting and handles an empty result', async () => {
+    TestBed.inject(DbzService).addCharacters([{ name: 'Gohan', power: 500 }, { name: 'Bulma', power: 0 }]);
+    await input('#character-search', '  GO ');
+    await sort('power-desc');
+    expect(names()).toEqual(['Goku', 'Gohan']);
+    await input('#character-search', 'not found');
+    expect(names()).toEqual([]);
+    expect(root.textContent).toContain('No hay personajes para mostrar');
+    await input('#character-search', '');
+    expect(names()).toEqual(['Goku', 'Vegeta', 'Krillin', 'Gohan', 'Bulma']);
+  });
+
+  it('restores the original order without modifying memory or saved data', async () => {
+    const service = TestBed.inject(DbzService);
+    service.addCharacter({ name: 'Bulma', power: 0 });
+    const original = service.characters;
+    const stored = localStorage.getItem(CHARACTER_STORAGE_KEY);
+    await sort('name-desc');
+    expect(service.characters).toEqual(original);
+    expect(localStorage.getItem(CHARACTER_STORAGE_KEY)).toBe(stored);
+    await sort('original');
+    expect(names()).toEqual(original.map(c => c.name));
+    expect(new DbzService().characters).toEqual(original);
+  });
+
+  it('uses Spanish name ordering, natural numbers and stable ties', async () => {
+    const service = TestBed.inject(DbzService);
+    service.characters.forEach(c => service.deleteCharacterById(c.id!));
+    service.addCharacters([
+      { name: 'bulma', power: 5 }, { name: 'Ángel', power: 5 },
+      { name: 'Android 10', power: 5 }, { name: 'Android 2', power: 5 }
+    ]);
+    await sort('name-asc');
+    expect(names()).toEqual(['Android 2', 'Android 10', 'Ángel', 'bulma']);
+    await sort('power-desc');
+    expect(names()).toEqual(['bulma', 'Ángel', 'Android 10', 'Android 2']);
+  });
+
+  it('reorders after editing and deletes by identity in a sorted list', async () => {
+    await sort('power-desc');
+    (root.querySelector('[aria-label="Editar a Krillin"]') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    await input('#character-power', '10000');
+    await submit();
+    expect(names()[0]).toBe('Krillin');
+    (root.querySelector('[aria-label="Eliminar a Goku"]') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    expect(names()).toEqual(['Krillin', 'Vegeta']);
+    fixture.componentInstance.onUndoDeletion();
+    fixture.detectChanges();
+    expect(names()).toEqual(['Krillin', 'Goku', 'Vegeta']);
+    await sort('original');
+    expect(names()).toEqual(['Krillin', 'Goku', 'Vegeta']);
   });
 });
