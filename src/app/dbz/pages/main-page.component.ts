@@ -174,6 +174,38 @@ export class MainPageComponent implements AfterViewChecked, OnDestroy {
       : 'No se pudo guardar el equipo pendiente. Revisa el aviso de almacenamiento.';
   }
   get storageConflict(): boolean { return this.dbzService.storageConflict; }
+  get unreadableStorage(): boolean { return this.dbzService.unreadableStorage; }
+  onDownloadUnreadableStorage(): void {
+    const text = this.dbzService.unreadableStoredText;
+    if (text === null) return;
+    let url: string | undefined;
+    try {
+      url = URL.createObjectURL(new Blob([text], { type: 'text/plain;charset=utf-8' }));
+      const anchor = document.createElement('a');
+      anchor.href = url;
+      anchor.download = 'dbz-contenido-original.txt';
+      document.body.appendChild(anchor);
+      try { anchor.click(); } finally { anchor.remove(); }
+      this.message = 'Se solicitó la descarga del contenido original. Comprueba que el archivo se guardó antes de reemplazarlo.';
+    } catch {
+      this.message = 'No se pudo descargar el contenido original. Se conserva en el navegador.';
+    } finally {
+      if (url) {
+        const objectUrl = url;
+        setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
+      }
+    }
+  }
+  onReplaceUnreadableStorage(): void {
+    if (!this.unreadableStorage) return;
+    if (!window.confirm('Esta acción reemplazará el contenido ilegible guardado por los personajes de ejemplo que se muestran. Descarga primero el contenido original si necesitas recuperarlo. ¿Quieres reemplazarlo?')) return;
+    if (!this.dbzService.replaceUnreadableStorage()) {
+      this.message = 'No se pudo reemplazar el contenido. Revisa el aviso de almacenamiento.';
+      return;
+    }
+    this.message = 'Se guardaron los personajes de ejemplo. Ya puedes modificar el equipo.';
+    this.focusAfterRender = { kind: 'page' };
+  }
   @HostListener('window:storage', ['$event'])
   onStorageChange(event: StorageEvent): void {
     if (event.key !== CHARACTER_STORAGE_KEY && event.key !== null) return;
