@@ -87,7 +87,11 @@ antes de un despliegue público, planifica la actualización de Angular y Node a
   si alguno queda oculto, lo indica. Si otra pestaña cambió la versión guardada, rechaza toda
   la recuperación sin consumir el historial. Si falla el almacenamiento, el equipo restaurado
   permanece en la sesión y puede guardarse con **Reintentar guardado** o descargarse como copia.
-- Bootstrap se carga desde un CDN y requiere conexión para mostrar sus estilos.
+- Bootstrap 5.3.9 se instala con npm y sus estilos se incluyen en la compilación de la aplicación.
+  La aplicación y las pruebas usan los mismos estilos, sin pedir una hoja de estilos a un CDN.
+  `npm ci` necesita acceso al registro al preparar las dependencias; después, los estilos se sirven
+  desde el mismo origen que la aplicación. Esto no añade instalación sin conexión ni recuperación
+  de la aplicación si el servidor no está disponible.
 
 ## Cambios en varias pestañas
 
