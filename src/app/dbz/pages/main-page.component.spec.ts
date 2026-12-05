@@ -490,6 +490,118 @@ describe('Character manager user flows', () => {
     expect(names()).toContain('Bulma');
   });
 
+  it('reveals a newly added character hidden by filters on its correct sorted page without writing data', async () => {
+    expect(root.querySelector('#reveal-saved-character')).toBeNull();
+    seedTeam(85);
+    await sort('power-asc');
+    await input('#character-search', 'No coincide');
+    await applyPowerRange('0', '10');
+    await input('#character-name', 'Nuevo personaje');
+    await input('#character-power', '100');
+    await submit();
+    expect(names()).toEqual([]);
+    const reveal = root.querySelector('#reveal-saved-character') as HTMLButtonElement;
+    expect(reveal.textContent).toContain('Mostrar a Nuevo personaje');
+    const stored = localStorage.getItem(CHARACTER_STORAGE_KEY);
+    reveal.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(fixture.componentInstance.query).toBe('');
+    expect(fixture.componentInstance.appliedPowerRange).toBeNull();
+    expect((root.querySelector('#minimum-power') as HTMLInputElement).value).toBe('');
+    expect((root.querySelector('#maximum-power') as HTMLInputElement).value).toBe('');
+    expect(fixture.componentInstance.sortBy).toBe('power-asc');
+    expect(fixture.componentInstance.listView.page).toBe(5);
+    expect(names()).toContain('Nuevo personaje');
+    expect(document.activeElement).toBe(root.querySelector('[aria-label="Editar a Nuevo personaje"]'));
+    expect(localStorage.getItem(CHARACTER_STORAGE_KEY)).toBe(stored);
+  });
+
+  it('reveals an edited character outside the range while preserving another character draft', async () => {
+    TestBed.inject(DbzService).addCharacter({ name: 'Bulma', power: 10 });
+    fixture.detectChanges();
+    await applyPowerRange('0', '10');
+    (root.querySelector('[aria-label="Editar a Bulma"]') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    await input('#character-power', '11');
+    await submit();
+    expect(names()).toEqual([]);
+    await input('#character-name', 'Borrador de Trunks');
+    await input('#character-power', '0.5');
+    await input('#minimum-power', '-1');
+    const stored = localStorage.getItem(CHARACTER_STORAGE_KEY);
+    (root.querySelector('#reveal-saved-character') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(names()).toContain('Bulma');
+    expect((root.querySelector('#character-name') as HTMLInputElement).value).toBe('Borrador de Trunks');
+    expect((root.querySelector('#character-power') as HTMLInputElement).value).toBe('0.5');
+    expect(fixture.componentInstance.characterForm?.hasUnsavedChanges).toBeTrue();
+    expect(fixture.componentInstance.selectedCharacter).toBeNull();
+    expect(document.activeElement).toBe(root.querySelector('[aria-label="Editar a Bulma"]'));
+    expect(window.confirm).not.toHaveBeenCalled();
+    expect(localStorage.getItem(CHARACTER_STORAGE_KEY)).toBe(stored);
+  });
+
+  it('keeps the previous saved shortcut after a rejected save and allows revealing it during a conflict', async () => {
+    await input('#character-name', 'Bulma');
+    await submit();
+    new DbzService().addCharacter({ name: 'Gohan', power: 10 });
+    const stored = localStorage.getItem(CHARACTER_STORAGE_KEY);
+    await input('#character-name', 'Trunks');
+    await submit();
+    expect(fixture.componentInstance.storageConflict).toBeTrue();
+    expect(root.querySelector('#reveal-saved-character')?.textContent).toContain('Bulma');
+    expect(root.querySelector('#reveal-saved-character')?.textContent).not.toContain('Trunks');
+    await input('#character-search', 'No coincide');
+    (root.querySelector('#reveal-saved-character') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(names()).toContain('Bulma');
+    expect((root.querySelector('#character-name') as HTMLInputElement).value).toBe('Trunks');
+    expect(fixture.componentInstance.storageConflict).toBeTrue();
+    expect(localStorage.getItem(CHARACTER_STORAGE_KEY)).toBe(stored);
+  });
+
+  it('removes the shortcut when that character is deleted but keeps it on unrelated deletions', async () => {
+    await input('#character-name', 'Bulma');
+    await submit();
+    (root.querySelector('[aria-label="Eliminar a Krillin"]') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    expect(root.querySelector('#reveal-saved-character')?.textContent).toContain('Bulma');
+    (root.querySelector('[aria-label="Eliminar a Bulma"]') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    expect(root.querySelector('#reveal-saved-character')).toBeNull();
+    const undo = Array.from(root.querySelectorAll('button')).find(button => button.textContent?.trim() === 'Deshacer última eliminación')!;
+    undo.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(names()).toContain('Bulma');
+    expect(root.querySelector('#reveal-saved-character')).toBeNull();
+  });
+
+  it('retains the shortcut after a failed reload and removes it after loading another version', async () => {
+    await input('#character-name', 'Bulma');
+    await submit();
+    new DbzService().addCharacter({ name: 'Gohan', power: 10 });
+    const stored = localStorage.getItem(CHARACTER_STORAGE_KEY);
+    TestBed.inject(DbzService).checkForExternalChanges();
+    fixture.detectChanges();
+    localStorage.setItem(CHARACTER_STORAGE_KEY, 'broken');
+    (root.querySelector('#reload-stored-characters') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    expect(root.querySelector('#reveal-saved-character')?.textContent).toContain('Bulma');
+    localStorage.setItem(CHARACTER_STORAGE_KEY, stored!);
+    (root.querySelector('#reload-stored-characters') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(root.querySelector('#reveal-saved-character')).toBeNull();
+    expect(names()).toContain('Gohan');
+  });
+
   it('adds, searches, edits and deletes through the rendered controls', async () => {
     await input('#character-name', 'Bulma');
     await input('#character-power', '0');

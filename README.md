@@ -48,6 +48,12 @@ antes de un despliegue público, planifica la actualización de Angular y Node a
   La selección cambia solo la vista: no modifica el orden guardado ni las copias de seguridad,
   y vuelve a **Orden original** al recargar la página.
 - Cancelar una edición conserva los datos originales.
+- Tras agregar o editar un personaje, **Mostrar a…** permite localizar el último personaje
+  guardado, aunque esté oculto por los filtros o en otra página. Quita la búsqueda y el rango
+  de poder (también sus campos pendientes), conserva la ordenación y enfoca el botón **Editar**
+  de ese personaje. No cambia los datos del equipo ni descarta el borrador de otro personaje.
+  El acceso se actualiza solo tras un guardado aceptado y se retira al eliminar ese personaje
+  o cargar otra versión del equipo. No se conserva al recargar la página.
 - Si el navegador no permite guardar cambios del equipo, aparece **Reintentar guardado**.
   El botón guarda el equipo completo de la sesión cuando el almacenamiento vuelve a estar disponible,
   sin modificar el formulario ni el historial de eliminaciones. No incluye los borradores del formulario.
