@@ -17,6 +17,7 @@ export class MainPageComponent implements AfterViewChecked, OnDestroy {
   public invalidPowerLimit: 'minimum' | 'maximum' | null = null;
   public appliedPowerRange: { minimum: number | null; maximum: number | null } | null = null;
   public selectedCharacter: Character | null = null;
+  public recentSavedCharacter: Character | null = null;
   public message = '';
   public saveVersion = 0;
   public readonly pageSize = 20;
@@ -184,6 +185,7 @@ export class MainPageComponent implements AfterViewChecked, OnDestroy {
     if (!this.confirmDiscardChanges(true)) return;
     if (!this.dbzService.reloadFromStorage()) return;
     this.selectedCharacter = null;
+    this.recentSavedCharacter = null;
     this.saveVersion++;
     this.requestedPage = 1;
     this.focusAfterRender = { kind: 'list' };
@@ -193,6 +195,7 @@ export class MainPageComponent implements AfterViewChecked, OnDestroy {
   onDeleteCharacter(id: string): void {
     if (this.selectedCharacter?.id === id && !this.confirmDiscardChanges()) return;
     if (!this.dbzService.deleteCharacterById(id)) return;
+    if (this.recentSavedCharacter?.id === id) this.recentSavedCharacter = null;
     this.requestedPage = this.listView.page;
     this.focusAfterRender = { kind: 'page' };
     if (this.selectedCharacter?.id === id) this.selectedCharacter = null;
@@ -209,16 +212,30 @@ export class MainPageComponent implements AfterViewChecked, OnDestroy {
   }
   onNewCharacter(c: Character): void {
     if (this.dbzService.addCharacter(c)) {
+      const characters = this.characters;
+      this.recentSavedCharacter = characters[characters.length - 1];
       this.saveVersion++;
       this.message = 'Personaje agregado.';
     }
   }
   onUpdateCharacter(c: Character): void {
     if (this.dbzService.updateCharacter(c)) {
+      this.recentSavedCharacter = { ...c, name: c.name.trim() };
       this.selectedCharacter = null;
       this.saveVersion++;
       this.returnToCharacter(c.id);
       this.message = 'Cambios guardados.';
     }
+  }
+  onRevealSavedCharacter(): void {
+    const character = this.characters.find(item => item.id === this.recentSavedCharacter?.id);
+    if (!character) {
+      this.recentSavedCharacter = null;
+      return;
+    }
+    this.query = '';
+    this.onClearPowerRange();
+    this.returnToCharacter(character.id);
+    this.message = 'Mostrando a ' + character.name + '. Se quitaron la búsqueda y el rango de poder.';
   }
 }
