@@ -30,6 +30,8 @@ export class MainPageComponent implements AfterViewChecked, OnDestroy {
   public message = '';
   public saveVersion = 0;
   public readonly pageSize = 20;
+  public readonly filteredCharactersForBackup = (): readonly Character[] => this.filteredCharacters;
+  get filteredBackupCount(): number { return this.characterProjection.characters.length; }
   private requestedPage = 1;
   @ViewChild(AddCharacterComponent) characterForm?: AddCharacterComponent;
   @ViewChild(ListComponent) characterList?: ListComponent;

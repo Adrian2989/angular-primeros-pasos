@@ -5,6 +5,10 @@ import { CharacterBackupService, MAX_BACKUP_BYTES } from '../../services/charact
 @Component({ selector: 'dbz-backup', templateUrl: './backup.component.html' })
 export class BackupComponent implements AfterViewChecked, OnDestroy {
   @Input() importDisabled = false;
+  @Input() filteredCharactersProvider: (() => readonly Character[]) | null = null;
+  @Input() filteredCount = 0;
+  public exportScope: 'team' | 'filtered' = 'team';
+  public exportedCount = 0;
   public preview: readonly Character[] | null = null;
   public readonly previewPageSize = 20;
   private requestedPreviewPage = 1;
@@ -68,16 +72,34 @@ export class BackupComponent implements AfterViewChecked, OnDestroy {
   }
 
   download(): void {
+    this.prepareDownload(false);
+  }
+
+  downloadFiltered(): void {
+    this.prepareDownload(true);
+  }
+
+  private prepareDownload(filtered: boolean): void {
     this.error = '';
     this.message = '';
     this.exportParts = [];
+    this.exportScope = filtered ? 'filtered' : 'team';
+    this.exportedCount = 0;
     try {
-      const parts = this.backup.serializeParts();
+      const characters = filtered ? this.filteredCharactersProvider?.() : undefined;
+      if (filtered && !characters?.length) {
+        this.message = 'No hay resultados para exportar. Revisa la búsqueda y el rango de poder.';
+        return;
+      }
+      const parts = characters ? this.backup.serializeParts(characters) : this.backup.serializeParts();
+      this.exportedCount = characters?.length ?? 0;
+      const stem = filtered ? 'dbz-resultados' : 'dbz-personajes';
       this.exportParts = parts.map((text, index) => ({ text, requested: false,
-        filename: parts.length === 1 ? 'dbz-personajes.json' : 'dbz-personajes-parte-' + (index + 1) + '-de-' + parts.length + '.json'
+        filename: parts.length === 1 ? stem + '.json' : stem + '-parte-' + (index + 1) + '-de-' + parts.length + '.json'
       }));
       if (parts.length === 1) this.downloadPart(0);
-      else this.message = 'Se prepararon ' + parts.length + ' partes. Descarga cada archivo para conservar el equipo completo.';
+      else this.message = 'Se prepararon ' + parts.length + ' partes. Descarga cada archivo para conservar '
+        + (filtered ? 'todos los resultados exportados.' : 'el equipo completo.');
     } catch (error) {
       this.error = error instanceof Error ? error.message : 'No se pudo preparar la copia.';
     }
