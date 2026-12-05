@@ -18,6 +18,7 @@ export class AddCharacterComponent implements OnChanges {
   @Output() onNewCharacter = new EventEmitter<Character>();
   @Output() onUpdateCharacter = new EventEmitter<Character>();
   @Output() onCancel = new EventEmitter<void>();
+  @Output() onDiscardDraft = new EventEmitter<void>();
   public character: Character = { name: '', power: 0 };
   public submitted = false;
   get hasUnsavedChanges(): boolean {

@@ -90,6 +90,15 @@ export class MainPageComponent implements AfterViewChecked, OnDestroy {
     this.returnToCharacter(this.selectedCharacter?.id);
     this.selectedCharacter = null;
   }
+  onDiscardCharacterDraft(): void {
+    if (!this.characterForm || (!this.characterForm.hasUnsavedChanges && !this.characterForm.submitted)) return;
+    if (!this.confirmDiscardChanges()) return;
+    this.saveVersion++;
+    this.focusAfterRender = { kind: 'form' };
+    this.message = this.selectedCharacter
+      ? 'Se descartó el borrador y se restauraron los valores del personaje seleccionado. El equipo no se modificó.'
+      : 'Se descartó el borrador. El equipo no se modificó.';
+  }
   onQueryChange(query: string): void {
     this.query = query;
     this.requestedPage = 1;
