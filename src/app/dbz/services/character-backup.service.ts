@@ -17,14 +17,14 @@ export class CharacterBackupService {
     return text;
   }
 
-  serializeParts(): string[] {
+  serializeParts(characters: readonly Character[] = this.dbz.characters): string[] {
     const prefix = '{"format":"dbz-characters","version":1,"characters":[';
     const suffix = ']}';
     const overhead = new Blob([prefix, suffix]).size;
     const parts: string[] = [];
     let records: string[] = [];
     let bytes = overhead;
-    for (const character of this.dbz.characters) {
+    for (const character of characters) {
       if (!isValidCharacter(character)) throw new Error('El equipo contiene personajes no válidos.');
       const record = JSON.stringify({ name: character.name.trim(), power: character.power });
       const recordBytes = new Blob([record]).size;

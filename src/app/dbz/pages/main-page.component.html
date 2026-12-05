@@ -107,5 +107,6 @@
         (onDiscardDraft)="onDiscardCharacterDraft()"></dbz-add-character>
     </section>
   </div>
-  <dbz-backup [importDisabled]="storageConflict"></dbz-backup>
+  <dbz-backup [importDisabled]="storageConflict" [filteredCharactersProvider]="filteredCharactersForBackup"
+    [filteredCount]="filteredBackupCount"></dbz-backup>
 </main>

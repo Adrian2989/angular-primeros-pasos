@@ -1,11 +1,19 @@
 <section class="border-top mt-4 pt-4" aria-labelledby="backup-heading">
   <h2 id="backup-heading">Copia de seguridad</h2>
   <p>Descarga tu equipo para conservarlo o llevarlo a otro navegador. El archivo se procesa en este dispositivo.</p>
-  <button type="button" class="btn btn-outline-primary mb-3" (click)="download()">Descargar copia JSON</button>
+  <button id="download-team-backup" type="button" class="btn btn-outline-primary mb-3" (click)="download()">Descargar copia JSON</button>
+  <ng-container *ngIf="filteredCharactersProvider">
+    <button id="download-filtered-backup" type="button" class="btn btn-outline-primary ms-2 mb-3"
+      [disabled]="filteredCount === 0" aria-describedby="filtered-export-help" (click)="downloadFiltered()">Descargar {{ filteredCount }} resultados</button>
+    <p id="filtered-export-help">Exporta todos los resultados de la búsqueda y el rango aplicados, en el orden del listado y de todas sus páginas. No incluye el borrador del formulario. Descargar copia JSON conserva el equipo completo.</p>
+  </ng-container>
+  <p *ngIf="exportParts.length && exportScope === 'filtered'" id="filtered-export-snapshot" role="status">
+    Copia de {{ exportedCount }} resultados preparada. No es una copia completa del equipo. Conserva la selección del momento en que la preparaste; si cambias el equipo, la búsqueda, el rango o el orden, prepara otra descarga.
+  </p>
   <div *ngIf="exportParts.length > 1" aria-labelledby="export-parts-heading" class="mb-3">
     <h3 id="export-parts-heading" class="h5">Copia en {{ exportParts.length }} partes</h3>
-    <p>Cada archivo respeta el límite de 1 MiB y 10000 personajes. Descarga todas las partes y abre cada una para restaurar el equipo completo.</p>
-    <p>Las partes conservan el equipo tal como estaba al preparar esta copia. Si lo modificas después, vuelve a pulsar Descargar copia JSON para preparar otra copia completa.</p>
+    <p>Cada archivo respeta el límite de 1 MiB y 10000 personajes. Descarga todas las partes y abre cada una para restaurar {{ exportScope === 'filtered' ? 'todos los resultados exportados' : 'el equipo completo' }}.</p>
+    <p>Las partes conservan los personajes del momento en que preparaste esta copia. Si cambias el equipo o la selección, prepara otra descarga con la opción correspondiente.</p>
     <p>Para conservar personajes repetidos al restaurar, desactiva Omitir duplicados por nombre y poder en cada archivo.</p>
     <ul id="export-parts">
       <li *ngFor="let part of exportParts; let index = index" class="mb-2">
