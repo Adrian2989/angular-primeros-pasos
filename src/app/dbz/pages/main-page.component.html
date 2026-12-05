@@ -22,6 +22,8 @@
   <div class="mb-3">
     <button type="button" class="btn btn-outline-secondary" [disabled]="undoCount === 0 || storageConflict"
       aria-describedby="undo-help" (click)="onUndoDeletion()">Deshacer última eliminación</button>
+    <button id="undo-all-deletions" type="button" class="btn btn-outline-secondary ms-2" [disabled]="undoCount === 0 || storageConflict"
+      aria-describedby="undo-help" (click)="onUndoAllDeletions()">Recuperar todas ({{ undoCount }})</button>
     <p id="undo-help" class="text-muted mt-1">{{ undoCount }} eliminaciones recuperables. Se conservan las últimas 20 hasta recargar o cerrar esta página.</p>
   </div>
   <div class="row g-4">

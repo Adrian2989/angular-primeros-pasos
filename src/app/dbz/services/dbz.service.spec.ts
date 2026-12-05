@@ -257,6 +257,72 @@ describe('DbzService persistence and validation', () => {
     expect(service.characters.some(c => c.name === 'Bulma')).toBeTrue();
   });
 
+  it('restores all deletions in one save while preserving identifiers, positions and later changes', () => {
+    const service = new DbzService();
+    const original = service.characters;
+    service.deleteCharacterById(original[1].id!);
+    service.deleteCharacterById(original[0].id!);
+    service.updateCharacter({ ...original[2], power: 42 });
+    service.addCharacter({ name: 'Bulma', power: 0 });
+    const bulma = service.characters.find(c => c.name === 'Bulma')!;
+    const write = spyOn(Storage.prototype, 'setItem').and.callThrough();
+    const restored = service.undoAllDeletions();
+    expect(restored).toEqual([original[0], original[1]]);
+    expect(service.characters).toEqual([original[0], original[1], { ...original[2], power: 42 }, bulma]);
+    expect(service.undoCount).toBe(0);
+    expect(write).toHaveBeenCalledTimes(1);
+    expect(new DbzService().characters).toEqual(service.characters);
+    restored[0].name = 'Changed outside';
+    expect(service.characters[0].name).toBe('Krillin');
+    write.calls.reset();
+    expect(service.undoAllDeletions()).toEqual([]);
+    expect(write).not.toHaveBeenCalled();
+  });
+
+  it('restores only the deletions retained by the bounded history', () => {
+    const service = new DbzService();
+    service.addCharacters(Array.from({ length: MAX_UNDO_DELETIONS + 5 }, (_, index) => ({ name: 'Character ' + index, power: index })));
+    const added = service.characters.slice(3);
+    added.forEach(character => service.deleteCharacterById(character.id!));
+    const restored = service.undoAllDeletions();
+    expect(restored.length).toBe(MAX_UNDO_DELETIONS);
+    expect(service.characters.slice(3)).toEqual(added.slice(5));
+    expect(service.characters.some(c => c.id === added[0].id)).toBeFalse();
+    expect(service.undoCount).toBe(0);
+  });
+
+  it('rejects a batch recovery without consuming history or overwriting another tab', () => {
+    const service = new DbzService();
+    service.deleteCharacterById(service.characters[0].id!);
+    service.deleteCharacterById(service.characters[0].id!);
+    new DbzService().addCharacter({ name: 'Bulma', power: 0 });
+    const team = service.characters;
+    const stored = localStorage.getItem(CHARACTER_STORAGE_KEY);
+    const write = spyOn(Storage.prototype, 'setItem').and.callThrough();
+    expect(service.undoAllDeletions()).toEqual([]);
+    expect(service.storageConflict).toBeTrue();
+    expect(service.characters).toEqual(team);
+    expect(service.undoCount).toBe(2);
+    expect(write).not.toHaveBeenCalled();
+    expect(localStorage.getItem(CHARACTER_STORAGE_KEY)).toBe(stored);
+  });
+
+  it('keeps a batch recovery in memory after a write failure and saves it on retry', () => {
+    const service = new DbzService();
+    const original = service.characters;
+    service.deleteCharacterById(original[0].id!);
+    service.deleteCharacterById(original[1].id!);
+    const write = spyOn(Storage.prototype, 'setItem').and.throwError('Quota exceeded');
+    expect(service.undoAllDeletions().length).toBe(2);
+    expect(service.characters).toEqual(original);
+    expect(service.undoCount).toBe(0);
+    expect(service.hasPendingSave).toBeTrue();
+    expect(service.storageWarning).toContain('sesión');
+    write.and.callThrough();
+    expect(service.retrySave()).toBeTrue();
+    expect(new DbzService().characters).toEqual(original);
+  });
+
   it('does not write examples or unchanged data when there is no pending save', () => {
     const service = new DbzService();
     const write = spyOn(Storage.prototype, 'setItem').and.callThrough();

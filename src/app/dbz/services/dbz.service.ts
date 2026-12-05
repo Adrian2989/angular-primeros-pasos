@@ -58,6 +58,18 @@ export class DbzService {
     this.save();
     return { ...deleted.character };
   }
+  undoAllDeletions(): Character[] {
+    if (!this.deletions.length || !this.checkForExternalChanges()) return [];
+    const restored: Character[] = [];
+    // Replay the same reverse order as individual undo actions, then persist once.
+    while (this.deletions.length) {
+      const deleted = this.deletions.pop()!;
+      this.items.splice(Math.min(deleted.index, this.items.length), 0, { ...deleted.character });
+      restored.push({ ...deleted.character });
+    }
+    this.save();
+    return restored;
+  }
   checkForExternalChanges(): boolean {
     if (this.storageConflict) return false;
     try {
