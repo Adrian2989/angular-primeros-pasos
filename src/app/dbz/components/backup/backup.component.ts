@@ -1,9 +1,9 @@
-import { Component, Input, OnDestroy } from '@angular/core';
+import { AfterViewChecked, Component, ElementRef, Input, OnDestroy, ViewChild } from '@angular/core';
 import { Character } from '../../interfaces/character.interface';
 import { CharacterBackupService, MAX_BACKUP_BYTES } from '../../services/character-backup.service';
 
 @Component({ selector: 'dbz-backup', templateUrl: './backup.component.html' })
-export class BackupComponent implements OnDestroy {
+export class BackupComponent implements AfterViewChecked, OnDestroy {
   @Input() importDisabled = false;
   public preview: Character[] | null = null;
   public error = '';
@@ -15,7 +15,29 @@ export class BackupComponent implements OnDestroy {
     return this.backup.planImport(this.preview ?? [], this.skipDuplicates);
   }
   private request = 0;
+  @ViewChild('fileInput') fileInput?: ElementRef<HTMLInputElement>;
+  @ViewChild('previewHeading') previewHeading?: ElementRef<HTMLHeadingElement>;
+  @ViewChild('backupError') backupError?: ElementRef<HTMLParagraphElement>;
+  @ViewChild('backupStatus') backupStatus?: ElementRef<HTMLParagraphElement>;
+  private focusAfterRender: { kind: 'file' | 'preview' | 'error' | 'status'; from?: HTMLElement } | null = null;
+  private focusRequest = 0;
+  private destroyed = false;
   constructor(private backup: CharacterBackupService) {}
+
+  ngAfterViewChecked(): void {
+    const target = this.focusAfterRender;
+    this.focusAfterRender = null;
+    if (!target) return;
+    const request = ++this.focusRequest;
+    // Wait for conditional content and form-control state changes to finish rendering.
+    Promise.resolve().then(() => {
+      if (this.destroyed || request !== this.focusRequest) return;
+      if (target.from && document.activeElement !== target.from) return;
+      const element = target.kind === 'file' ? this.fileInput : target.kind === 'preview'
+        ? this.previewHeading : target.kind === 'error' ? this.backupError : this.backupStatus;
+      element?.nativeElement.focus();
+    });
+  }
 
   download(): void {
     this.error = '';
@@ -64,6 +86,10 @@ export class BackupComponent implements OnDestroy {
     const file = input.files?.[0];
     input.value = '';
     const request = ++this.request;
+    this.focusAfterRender = null;
+    this.focusRequest++;
+    const origin = this.fileInput?.nativeElement;
+    const followRead = origin && document.activeElement === origin ? origin : undefined;
     this.skipDuplicates = true;
     this.preview = null;
     this.error = '';
@@ -72,6 +98,7 @@ export class BackupComponent implements OnDestroy {
     if (!file) return;
     if (file.size > MAX_BACKUP_BYTES) {
       this.error = 'El archivo supera el límite de 1 MiB.';
+      if (followRead) this.focusAfterRender = { kind: 'error', from: followRead };
       return;
     }
     this.reading = true;
@@ -84,7 +111,10 @@ export class BackupComponent implements OnDestroy {
         this.error = error instanceof Error ? error.message : 'No se pudo leer el archivo.';
       }
     } finally {
-      if (request === this.request) this.reading = false;
+      if (request === this.request) {
+        this.reading = false;
+        if (followRead) this.focusAfterRender = { kind: this.error ? 'error' : 'preview', from: followRead };
+      }
     }
   }
 
@@ -96,19 +126,23 @@ export class BackupComponent implements OnDestroy {
     if (!count) return;
     if (!this.backup.restore(plan.characters)) {
       this.error = 'No se pudieron importar los personajes.';
+      this.focusAfterRender = { kind: 'error' };
       return;
     }
     this.cancel();
     this.message = 'Se agregaron ' + count + ' personajes. Los existentes se conservaron.';
     if (plan.skipped) this.message += ' Se omitieron ' + plan.skipped + ' duplicados.';
+    this.focusAfterRender = { kind: 'status' };
   }
 
   cancel(): void {
+    const wasReading = this.reading;
     this.request++;
     this.preview = null;
     this.error = '';
-    this.message = '';
+    this.message = (wasReading ? 'Lectura cancelada.' : 'Importación cancelada.') + ' No se modificó el equipo.';
     this.reading = false;
+    this.focusAfterRender = { kind: 'file' };
   }
-  ngOnDestroy(): void { this.request++; }
+  ngOnDestroy(): void { this.request++; this.destroyed = true; }
 }
