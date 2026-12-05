@@ -602,6 +602,76 @@ describe('Character manager user flows', () => {
     expect(names()).toContain('Gohan');
   });
 
+  it('recovers all available deletions from the button while preserving a character draft', async () => {
+    const button = root.querySelector('#undo-all-deletions') as HTMLButtonElement;
+    expect(button.disabled).toBeTrue();
+    const original = TestBed.inject(DbzService).characters;
+    (root.querySelector('[aria-label="Eliminar a Goku"]') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    (root.querySelector('[aria-label="Eliminar a Krillin"]') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    await input('#character-name', 'Borrador de Bulma');
+    await input('#character-power', '0.5');
+    expect(button.disabled).toBeFalse();
+    expect(button.textContent).toContain('Recuperar todas (2)');
+    button.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(TestBed.inject(DbzService).characters).toEqual(original);
+    expect(names()).toEqual(['Krillin', 'Goku', 'Vegeta']);
+    expect(fixture.componentInstance.message).toContain('Se restauraron 2 personajes');
+    expect(button.disabled).toBeTrue();
+    expect((root.querySelector('#character-name') as HTMLInputElement).value).toBe('Borrador de Bulma');
+    expect((root.querySelector('#character-power') as HTMLInputElement).value).toBe('0.5');
+    expect(document.activeElement).toBe(root.querySelector('[aria-label="Editar a Krillin"]'));
+    expect(window.confirm).not.toHaveBeenCalled();
+  });
+
+  it('keeps filters and order, reveals a matching restored character and explains hidden recoveries', async () => {
+    seedTeam(61);
+    const service = TestBed.inject(DbzService);
+    service.reloadFromStorage();
+    const team = service.characters;
+    service.deleteCharacterById(team[60].id!);
+    service.deleteCharacterById(team[0].id!);
+    fixture.detectChanges();
+    await input('#character-search', 'personaje');
+    await sort('power-asc');
+    await applyPowerRange('20', '61');
+    (root.querySelector('#undo-all-deletions') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(service.characters).toEqual(team);
+    expect(fixture.componentInstance.query).toBe('personaje');
+    expect(fixture.componentInstance.sortBy).toBe('power-asc');
+    expect(fixture.componentInstance.appliedPowerRange).toEqual({ minimum: 20, maximum: 61 });
+    expect(fixture.componentInstance.listView.page).toBe(3);
+    expect(names()).toContain('Personaje 061');
+    expect(names()).not.toContain('Personaje 001');
+    expect(document.activeElement).toBe(root.querySelector('[aria-label="Editar a Personaje 061"]'));
+    expect(fixture.componentInstance.message).toContain('Algunos quedan ocultos');
+  });
+
+  it('preserves the entire recovery history if another tab changes before the batch button is clicked', async () => {
+    (root.querySelector('[aria-label="Eliminar a Goku"]') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    (root.querySelector('[aria-label="Eliminar a Krillin"]') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    const team = TestBed.inject(DbzService).characters;
+    new DbzService().addCharacter({ name: 'Bulma', power: 0 });
+    const stored = localStorage.getItem(CHARACTER_STORAGE_KEY);
+    const button = root.querySelector('#undo-all-deletions') as HTMLButtonElement;
+    expect(button.disabled).toBeFalse();
+    button.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(fixture.componentInstance.storageConflict).toBeTrue();
+    expect(fixture.componentInstance.undoCount).toBe(2);
+    expect(TestBed.inject(DbzService).characters).toEqual(team);
+    expect(button.disabled).toBeTrue();
+    expect(localStorage.getItem(CHARACTER_STORAGE_KEY)).toBe(stored);
+  });
+
   it('adds, searches, edits and deletes through the rendered controls', async () => {
     await input('#character-name', 'Bulma');
     await input('#character-power', '0');

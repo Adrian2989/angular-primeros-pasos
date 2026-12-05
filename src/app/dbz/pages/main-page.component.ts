@@ -210,6 +210,15 @@ export class MainPageComponent implements AfterViewChecked, OnDestroy {
       this.message += ' Cambia la búsqueda o el rango de poder para verlo en el listado.';
     }
   }
+  onUndoAllDeletions(): void {
+    const restored = this.dbzService.undoAllDeletions();
+    if (!restored.length) return;
+    const matchesName = createCharacterNameMatcher(this.query);
+    const visible = restored.filter(character => matchesName(character.name) && this.matchesPowerRange(character));
+    this.returnToCharacter(visible[0]?.id);
+    this.message = 'Se restauraron ' + restored.length + ' personajes del historial de eliminaciones.';
+    if (visible.length < restored.length) this.message += ' Algunos quedan ocultos por la búsqueda o el rango de poder.';
+  }
   onNewCharacter(c: Character): void {
     if (this.dbzService.addCharacter(c)) {
       const characters = this.characters;

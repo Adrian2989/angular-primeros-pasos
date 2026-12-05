@@ -80,6 +80,13 @@ antes de un despliegue público, planifica la actualización de Angular y Node a
   eliminaciones de esta sesión, de la más reciente a la más antigua, con su identificador,
   nombre, poder y posición. Los personajes recuperados se guardan en el navegador.
   El historial de recuperación se pierde al recargar o cerrar la página. No existe papelera permanente.
+  **Recuperar todas** restaura de una vez las eliminaciones todavía disponibles (hasta 20),
+  en el mismo orden que deshacerlas una a una. Conserva los identificadores, las ediciones y
+  altas posteriores, y guarda el resultado una sola vez. No descarta el borrador del formulario.
+  Mantiene los filtros y muestra la página de un personaje recuperado que coincida con ellos;
+  si alguno queda oculto, lo indica. Si otra pestaña cambió la versión guardada, rechaza toda
+  la recuperación sin consumir el historial. Si falla el almacenamiento, el equipo restaurado
+  permanece en la sesión y puede guardarse con **Reintentar guardado** o descargarse como copia.
 - Bootstrap se carga desde un CDN y requiere conexión para mostrar sus estilos.
 
 ## Cambios en varias pestañas
