@@ -16,4 +16,8 @@
   <p *ngIf="error" id="character-error" class="text-danger" role="alert">{{ error }}</p>
   <button type="submit" class="btn btn-primary" [disabled]="savingDisabled">{{ selectedCharacter ? 'Guardar cambios' : 'Agregar' }}</button>
   <button *ngIf="selectedCharacter" type="button" class="btn btn-outline-secondary ms-2" (click)="onCancel.emit()">Cancelar</button>
+  <button id="discard-character-draft" type="button" class="btn btn-outline-secondary ms-2"
+    [disabled]="!hasUnsavedChanges && !submitted" aria-describedby="discard-draft-help"
+    (click)="onDiscardDraft.emit()">Descartar borrador</button>
+  <p id="discard-draft-help" class="text-muted mt-2">Restablece este formulario. Si estás editando, recupera los valores del personaje seleccionado. El equipo se conserva.</p>
 </form>

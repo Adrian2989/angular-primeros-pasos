@@ -103,7 +103,8 @@
     </section>
     <section class="col-12 col-lg-5">
       <dbz-add-character [selectedCharacter]="selectedCharacter" [saveVersion]="saveVersion" [savingDisabled]="storageConflict" (onNewCharacter)="onNewCharacter($event)"
-        (onUpdateCharacter)="onUpdateCharacter($event)" (onCancel)="onCancelEditing()"></dbz-add-character>
+        (onUpdateCharacter)="onUpdateCharacter($event)" (onCancel)="onCancelEditing()"
+        (onDiscardDraft)="onDiscardCharacterDraft()"></dbz-add-character>
     </section>
   </div>
   <dbz-backup [importDisabled]="storageConflict"></dbz-backup>
