@@ -56,6 +56,111 @@ describe('Character manager user flows', () => {
     })));
     fixture.detectChanges();
   }
+
+  it('does not reread ten thousand saved characters while typing a draft or paging through unchanged results', async () => {
+    seedTeam(10000);
+    const stored = localStorage.getItem(CHARACTER_STORAGE_KEY);
+    const read = spyOnProperty(TestBed.inject(DbzService), 'characters', 'get').and.callThrough();
+    await input('#character-name', 'Borrador sin guardar');
+    fixture.componentInstance.goToPage(500);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(names().length).toBe(20);
+    expect(names()[0]).toBe('Personaje 9981');
+    expect(root.querySelector('#page-summary')?.textContent).toContain('Mostrando 9981 a 10000 de 10000');
+    expect((root.querySelector('#character-name') as HTMLInputElement).value).toBe('Borrador sin guardar');
+    expect(read).not.toHaveBeenCalled();
+    expect(localStorage.getItem(CHARACTER_STORAGE_KEY)).toBe(stored);
+  });
+
+  it('refreshes results once per search, sort or applied range while ignoring unsubmitted and invalid limits', async () => {
+    const read = spyOnProperty(TestBed.inject(DbzService), 'characters', 'get').and.callThrough();
+    await input('#character-search', 'go');
+    expect(names()).toEqual(['Goku']);
+    expect(read.calls.count()).toBe(1);
+    await sort('power-desc');
+    expect(read.calls.count()).toBe(2);
+    await applyPowerRange('8000', '10000');
+    expect(names()).toEqual(['Goku']);
+    expect(read.calls.count()).toBe(3);
+    await applyPowerRange('20000', '10000');
+    expect(names()).toEqual(['Goku']);
+    expect(read.calls.count()).toBe(3);
+    await input('#character-search', '');
+    expect(read.calls.count()).toBe(4);
+    fixture.componentInstance.onClearPowerRange();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(names()).toEqual(['Goku', 'Vegeta', 'Krillin']);
+    expect(read.calls.count()).toBe(5);
+    expect(localStorage.getItem(CHARACTER_STORAGE_KEY)).toBeNull();
+  });
+
+  it('refreshes the sorted view after team changes, imports, undo and explicit reload', async () => {
+    const dbz = TestBed.inject(DbzService);
+    await sort('power-desc');
+    const expectNames = (expected: string[]) => {
+      fixture.detectChanges();
+      expect(names()).toEqual(expected);
+      expect(fixture.componentInstance.listView.total).toBe(expected.length);
+    };
+    dbz.addCharacter({ name: 'Bulma', power: 10000 });
+    expectNames(['Bulma', 'Goku', 'Vegeta', 'Krillin']);
+    const bulma = dbz.characters.find(character => character.name === 'Bulma')!;
+    dbz.updateCharacter({ ...bulma, power: 1 });
+    expectNames(['Goku', 'Vegeta', 'Krillin', 'Bulma']);
+    const goku = dbz.characters.find(character => character.name === 'Goku')!;
+    const vegeta = dbz.characters.find(character => character.name === 'Vegeta')!;
+    dbz.deleteCharacterById(goku.id!);
+    dbz.deleteCharacterById(vegeta.id!);
+    expectNames(['Krillin', 'Bulma']);
+    dbz.undoLastDeletion();
+    expectNames(['Vegeta', 'Krillin', 'Bulma']);
+    dbz.undoAllDeletions();
+    expectNames(['Goku', 'Vegeta', 'Krillin', 'Bulma']);
+    TestBed.inject(CharacterBackupService).restore([{ name: 'Gohan', power: 20000 }]);
+    expectNames(['Gohan', 'Goku', 'Vegeta', 'Krillin', 'Bulma']);
+    localStorage.setItem(CHARACTER_STORAGE_KEY, '[{"id":"new","name":"Bulma","power":0}]');
+    dbz.checkForExternalChanges();
+    fixture.componentInstance.onReloadStoredCharacters();
+    expectNames(['Bulma']);
+  });
+
+  it('does not let consumers mutate the cached results or the saved team through public snapshots', () => {
+    const component = fixture.componentInstance;
+    const original = TestBed.inject(DbzService).characters;
+    const filtered = component.filteredCharacters;
+    filtered[0].name = 'Changed outside';
+    filtered.splice(1);
+    const view = component.listView;
+    view.characters[0].power = 42;
+    view.characters.splice(0);
+    expect(component.filteredCharacters).toEqual(original);
+    expect(component.listView.characters).toEqual(original);
+    fixture.detectChanges();
+    expect(names()).toEqual(original.map(character => character.name));
+    expect(TestBed.inject(DbzService).characters).toEqual(original);
+    expect(localStorage.getItem(CHARACTER_STORAGE_KEY)).toBeNull();
+  });
+
+  it('shows session-only changes immediately and keeps unchanged results after rejected edits or save retries', () => {
+    const dbz = TestBed.inject(DbzService);
+    const write = spyOn(Storage.prototype, 'setItem').and.throwError('Quota exceeded');
+    dbz.addCharacter({ name: 'Bulma', power: 0 });
+    fixture.detectChanges();
+    expect(names()).toEqual(['Krillin', 'Goku', 'Vegeta', 'Bulma']);
+    expect(dbz.hasPendingSave).toBeTrue();
+    const read = spyOnProperty(dbz, 'characters', 'get').and.callThrough();
+    expect(dbz.updateCharacter({ id: 'missing', name: 'Gohan', power: 1 })).toBeFalse();
+    write.and.callThrough();
+    expect(dbz.retrySave()).toBeTrue();
+    fixture.detectChanges();
+    expect(names()).toEqual(['Krillin', 'Goku', 'Vegeta', 'Bulma']);
+    expect(read).not.toHaveBeenCalled();
+    expect(new DbzService().characters.some(character => character.name === 'Bulma')).toBeTrue();
+  });
   async function page(direction: 'next' | 'previous'): Promise<void> {
     (root.querySelector('#' + direction + '-page') as HTMLButtonElement).click();
     fixture.detectChanges();
