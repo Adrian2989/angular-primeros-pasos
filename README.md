@@ -109,6 +109,11 @@ que se pidió la descarga, no que el navegador haya guardado el archivo.
 Para recuperar una copia,
 elige el archivo en **Abrir una copia**, revisa la vista previa y confirma **Agregar personajes**.
 Cancelar no modifica tu equipo. El archivo se lee localmente y no se envía a un servidor.
+Durante una lectura pendiente puedes pulsar **Cancelar lectura**: se ignora su resultado aunque
+termine más tarde. Al cancelar, el foco vuelve a **Abrir una copia**. Al confirmar una importación,
+el foco pasa al mensaje de resultado; si falla, pasa al error y la vista previa se conserva.
+Tras leer el archivo, el foco va al encabezado de vista previa o al error solo si sigues en el
+selector de archivo. Si te desplazaste a otro control durante la lectura, no interrumpe ese trabajo.
 
 La importación agrega personajes con identificadores nuevos y conserva los existentes.
 Por defecto, **Omitir duplicados por nombre y poder** evita agregar registros ya presentes en el

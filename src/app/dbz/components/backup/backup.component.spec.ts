@@ -22,6 +22,122 @@ describe('Backup file controls', () => {
   function event(file: File): Event {
     return { target: { files: [file], value: 'selected-file' } } as unknown as Event;
   }
+  async function settleFocus(): Promise<void> {
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+  }
+  it('moves from the focused file selector to the preview without importing automatically', async () => {
+    (root.querySelector('#backup-file') as HTMLInputElement).focus();
+    await component.selectFile(event(new File([text], 'team.json')));
+    await settleFocus();
+    expect(document.activeElement).toBe(root.querySelector('#backup-preview-heading'));
+    expect(TestBed.inject(DbzService).characters.length).toBe(3);
+    expect(localStorage.getItem(CHARACTER_STORAGE_KEY)).toBeNull();
+  });
+
+  it('does not steal focus if the user moved elsewhere before the read or rendering finished', async () => {
+    let resolve!: (value: string) => void;
+    const slow = new File([text], 'slow.json');
+    spyOn(slow, 'text').and.returnValue(new Promise<string>(done => resolve = done));
+    const selector = root.querySelector('#backup-file') as HTMLInputElement;
+    const other = root.querySelector('button') as HTMLButtonElement;
+    selector.focus();
+    const reading = component.selectFile(event(slow));
+    other.focus();
+    resolve(text);
+    await reading;
+    await settleFocus();
+    expect(document.activeElement).toBe(other);
+    expect(component.preview?.length).toBe(1);
+    selector.focus();
+    await component.selectFile(event(new File([text], 'next.json')));
+    // The user may also move after the read resolves but before Angular renders its result.
+    other.focus();
+    await settleFocus();
+    expect(document.activeElement).toBe(other);
+  });
+
+  it('focuses size, parse and read errors from a focused file selector without modifying the team', async () => {
+    const unreadable = new File([text], 'unreadable.json');
+    spyOn(unreadable, 'text').and.callFake(() => Promise.reject(new Error('No se pudo leer')));
+    for (const file of [new File([' '.repeat(MAX_BACKUP_BYTES + 1)], 'large.json'), new File(['invalid JSON'], 'bad.json'), unreadable]) {
+      (root.querySelector('#backup-file') as HTMLInputElement).focus();
+      await component.selectFile(event(file));
+      await settleFocus();
+      expect(document.activeElement).toBe(root.querySelector('#backup-error'));
+      expect(component.preview).toBeNull();
+      expect(TestBed.inject(DbzService).characters.length).toBe(3);
+      expect(localStorage.getItem(CHARACTER_STORAGE_KEY)).toBeNull();
+    }
+  });
+
+  it('returns focus to the file selector when cancelling a preview', async () => {
+    await component.selectFile(event(new File([text], 'team.json')));
+    await settleFocus();
+    const cancel = root.querySelector('#cancel-backup-import') as HTMLButtonElement;
+    cancel.focus();
+    cancel.click();
+    await settleFocus();
+    expect(document.activeElement).toBe(root.querySelector('#backup-file'));
+    expect(root.querySelector('#backup-status')?.textContent).toContain('Importación cancelada');
+    expect(component.preview).toBeNull();
+    expect(TestBed.inject(DbzService).characters.length).toBe(3);
+  });
+
+  it('moves focus to the result after importing when the confirmation button disappears', async () => {
+    await component.selectFile(event(new File([text], 'team.json')));
+    await settleFocus();
+    const confirm = root.querySelector('.btn-primary') as HTMLButtonElement;
+    confirm.focus();
+    confirm.click();
+    await settleFocus();
+    expect(document.activeElement).toBe(root.querySelector('#backup-status'));
+    expect(component.message).toContain('Se agregaron 1 personajes');
+    expect(root.querySelector('.btn-primary')).toBeNull();
+    expect(new DbzService().characters.some(c => c.name === 'Bulma')).toBeTrue();
+  });
+
+  it('focuses the import error and preserves the preview if a late conflict rejects confirmation', async () => {
+    await component.selectFile(event(new File([text], 'team.json')));
+    await settleFocus();
+    new DbzService().addCharacter({ name: 'Gohan', power: 10 });
+    const confirm = root.querySelector('.btn-primary') as HTMLButtonElement;
+    confirm.focus();
+    confirm.click();
+    await settleFocus();
+    expect(document.activeElement).toBe(root.querySelector('#backup-error'));
+    expect(component.preview?.length).toBe(1);
+    expect(new DbzService().characters.some(c => c.name === 'Bulma')).toBeFalse();
+  });
+
+  it('cancels a pending read, restores file focus and ignores its later result', async () => {
+    let resolve!: (value: string) => void;
+    const file = new File([text], 'slow.json');
+    spyOn(file, 'text').and.returnValue(new Promise<string>(done => resolve = done));
+    (root.querySelector('#backup-file') as HTMLInputElement).focus();
+    const reading = component.selectFile(event(file));
+    await settleFocus();
+    const cancel = root.querySelector('#cancel-backup-read') as HTMLButtonElement;
+    expect(root.querySelector('#backup-status')?.textContent).toContain('Leyendo copia');
+    cancel.focus();
+    cancel.click();
+    await settleFocus();
+    expect(document.activeElement).toBe(root.querySelector('#backup-file'));
+    expect(root.querySelector('#cancel-backup-read')).toBeNull();
+    expect(component.message).toContain('Lectura cancelada');
+    const other = root.querySelector('button') as HTMLButtonElement;
+    other.focus();
+    resolve(text);
+    await reading;
+    await settleFocus();
+    expect(document.activeElement).toBe(other);
+    expect(component.preview).toBeNull();
+    expect(component.reading).toBeFalse();
+    expect(component.message).toContain('Lectura cancelada');
+    expect(TestBed.inject(DbzService).characters.length).toBe(3);
+  });
+
   it('previews before applying and supports cancelling', async () => {
     await component.selectFile(event(new File([text], 'team.json')));
     fixture.detectChanges();

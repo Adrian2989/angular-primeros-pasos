@@ -16,14 +16,15 @@
   </div>
   <div>
     <label for="backup-file">Abrir una copia</label>
-    <input id="backup-file" class="form-control" type="file" accept=".json,application/json"
+    <input #fileInput id="backup-file" class="form-control" type="file" accept=".json,application/json"
       aria-describedby="backup-help" (change)="selectFile($event)">
     <p id="backup-help" class="text-muted">Máximo 1 MiB y 10000 personajes. La importación agrega personajes; no reemplaza ni elimina los actuales.</p>
   </div>
-  <p *ngIf="error" role="alert" class="text-danger">{{ error }}</p>
-  <p role="status" aria-live="polite">{{ reading ? 'Leyendo copia…' : message }}</p>
+  <p #backupError *ngIf="error" id="backup-error" tabindex="-1" role="alert" class="text-danger">{{ error }}</p>
+  <p #backupStatus id="backup-status" tabindex="-1" role="status" aria-live="polite">{{ reading ? 'Leyendo copia…' : message }}</p>
+  <button *ngIf="reading" id="cancel-backup-read" type="button" class="btn btn-outline-secondary" (click)="cancel()">Cancelar lectura</button>
   <div *ngIf="preview !== null" aria-labelledby="backup-preview-heading">
-    <h3 id="backup-preview-heading" class="h5">Vista previa: {{ preview.length }} personajes</h3>
+    <h3 #previewHeading id="backup-preview-heading" tabindex="-1" class="h5">Vista previa: {{ preview.length }} personajes</h3>
     <ul><li *ngFor="let character of preview | slice:0:5">{{ character.name }} · Poder: {{ character.power }}</li></ul>
     <p *ngIf="preview.length > 5">Se muestran los primeros 5 personajes.</p>
     <p *ngIf="preview.length === 0">Esta copia está vacía. No hay personajes para agregar.</p>
@@ -37,6 +38,6 @@
       <p *ngIf="preview.length > 0 && plan.characters.length === 0">Todos los personajes de esta copia ya están en tu equipo. No hay personajes nuevos para agregar.</p>
       <button type="button" class="btn btn-primary" [disabled]="plan.characters.length === 0 || importDisabled" (click)="confirmImport()">Agregar {{ plan.characters.length }} personajes</button>
     </ng-container>
-    <button type="button" class="btn btn-outline-secondary ms-2" (click)="cancel()">Cancelar importación</button>
+    <button id="cancel-backup-import" type="button" class="btn btn-outline-secondary ms-2" (click)="cancel()">Cancelar importación</button>
   </div>
 </section>
