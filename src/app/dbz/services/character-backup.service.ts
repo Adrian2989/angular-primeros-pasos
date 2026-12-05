@@ -8,6 +8,7 @@ export const MAX_BACKUP_CHARACTERS = 10000;
 @Injectable({ providedIn: 'root' })
 export class CharacterBackupService {
   constructor(private dbz: DbzService) {}
+  get teamRevision(): number { return this.dbz.charactersRevision; }
 
   serialize(): string {
     const characters = this.dbz.characters.map(({ name, power }) => ({ name, power }));

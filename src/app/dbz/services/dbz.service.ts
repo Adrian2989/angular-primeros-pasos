@@ -20,6 +20,8 @@ export class DbzService {
   private canPersist = true;
   private items: Character[] = this.load();
   private deletions: { character: Character; index: number }[] = [];
+  private revision = 0;
+  get charactersRevision(): number { return this.revision; }
   get characters(): Character[] { return this.items.map(c => ({ ...c })); }
   get undoCount(): number { return this.deletions.length; }
 
@@ -31,6 +33,7 @@ export class DbzService {
     if (!this.checkForExternalChanges()) return false;
     const additions = characters.map(c => ({ id: uuid(), name: c.name.trim(), power: c.power }));
     this.items = [...this.items, ...additions];
+    this.revision++;
     this.save();
     return true;
   }
@@ -39,6 +42,7 @@ export class DbzService {
     if (!this.checkForExternalChanges()) return false;
     this.items = this.items.map(item => item.id === c.id
       ? { id: item.id, name: c.name.trim(), power: c.power } : item);
+    this.revision++;
     this.save();
     return true;
   }
@@ -49,6 +53,7 @@ export class DbzService {
     this.deletions.push({ character: { ...this.items[index] }, index });
     if (this.deletions.length > MAX_UNDO_DELETIONS) this.deletions.shift();
     this.items = this.items.filter(c => c.id !== id);
+    this.revision++;
     this.save();
     return true;
   }
@@ -57,6 +62,7 @@ export class DbzService {
     const deleted = this.deletions.pop();
     if (!deleted) return null;
     this.items.splice(Math.min(deleted.index, this.items.length), 0, { ...deleted.character });
+    this.revision++;
     this.save();
     return { ...deleted.character };
   }
@@ -69,6 +75,7 @@ export class DbzService {
       this.items.splice(Math.min(deleted.index, this.items.length), 0, { ...deleted.character });
       restored.push({ ...deleted.character });
     }
+    this.revision++;
     this.save();
     return restored;
   }
@@ -92,6 +99,7 @@ export class DbzService {
       const stored = localStorage.getItem(CHARACTER_STORAGE_KEY);
       const latest = stored === null ? [] : this.parseStoredCharacters(stored);
       this.items = latest;
+      this.revision++;
       this.lastStoredValue = stored;
       this.deletions = [];
       this.storageConflict = false;
