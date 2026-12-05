@@ -16,6 +16,10 @@ antes de un despliegue público, planifica la actualización de Angular y Node a
 - Los cambios se guardan en localStorage en este navegador y origen; no hay servidor ni sincronización.
 - El nombre debe contener de 1 a 80 caracteres después de quitar espacios al principio y al final.
 - El poder debe ser un entero entre 0 y 9007199254740991.
+  El formulario comprueba también el texto escrito para rechazar fracciones que el modelo
+  numérico redondearía, como `1.00000000000000001` o `1e-324`. Conserva los enteros exactos,
+  incluidos `1.000` y `100e-2`. Esta comprobación del texto se aplica al formulario;
+  no cambia el analizador de copias JSON. Consulta [la validación de precisión](docs/precision-poder-formulario.md).
 - Al intentar guardar datos inválidos, el formulario señala el error de cada campo y enfoca
   el primero que necesita corrección. Los mensajes se actualizan mientras corriges los valores,
   sin borrar el borrador. Los lectores de pantalla pueden asociar cada error con su campo.
@@ -40,7 +44,7 @@ antes de un despliegue público, planifica la actualización de Angular y Node a
   a la primera página y se aplica al equipo completo. Al editar o recuperar un personaje se
   muestra su página si coincide con la búsqueda y el rango de poder. Eliminar el último personaje de una página
   vacía vuelve a la página anterior. La página seleccionada no se guarda al recargar.
-  Las copias de seguridad incluyen todo el equipo, no solo la página visible.
+  La opción **Descargar copia JSON** incluye todo el equipo, no solo la página visible.
 - **Ordenar por** permite ver el listado por nombre (A a Z o Z a A), por poder
   (mayor a menor o menor a mayor) o en su orden original. Se combina con la búsqueda.
   Los nombres siguen la ordenación del español y los números del nombre se ordenan naturalmente
@@ -48,6 +52,13 @@ antes de un despliegue público, planifica la actualización de Angular y Node a
   La selección cambia solo la vista: no modifica el orden guardado ni las copias de seguridad,
   y vuelve a **Orden original** al recargar la página.
 - Cancelar una edición conserva los datos originales.
+- **Descartar borrador** restablece el formulario sin modificar el equipo. Pide confirmación
+  si hay cambios: rechazarla conserva lo escrito; aceptarla devuelve el foco al nombre.
+  Al agregar vuelve al nombre vacío y poder 0; al editar recupera los valores del personaje
+  seleccionado y mantiene el modo de edición. Conserva filtros, orden e historial.
+  Los cambios del equipo pendientes de guardado se mantienen y siguen protegidos al salir.
+  También permite limpiar errores de un formulario inicial sin cambios, sin pedir confirmación.
+  Consulta [el flujo de descarte](docs/descartar-borrador.md).
 - Tras agregar o editar un personaje, **Mostrar a…** permite localizar el último personaje
   guardado, aunque esté oculto por los filtros o en otra página. Quita la búsqueda y el rango
   de poder (también sus campos pendientes), conserva la ordenación y enfoca el botón **Editar**
@@ -75,7 +86,13 @@ antes de un despliegue público, planifica la actualización de Angular y Node a
   Cargar la versión guardada después de un conflicto también lleva el foco al buscador.
   El foco no cambia durante la escritura ni cuando se rechaza un guardado.
 - Si el almacenamiento está bloqueado o lleno, se avisa y los cambios se conservan solo durante la sesión.
-- Si el contenido guardado está dañado, se muestran los ejemplos y un aviso. Un cambio posterior reemplaza ese contenido.
+- Si al iniciar el contenido guardado está dañado, se muestran ejemplos y se bloquean las
+  operaciones que modificarían el equipo. **Descargar contenido original** conserva el texto
+  leído al iniciar esta sesión en `dbz-contenido-original.txt`; no garantiza un JSON importable.
+  Comprueba la descarga antes de reemplazarlo. Puedes reparar los datos y usar **Cargar versión
+  guardada**, o elegir **Reemplazar contenido por ejemplos** con confirmación. Este reemplazo
+  sobrescribe el original y no tiene deshacer; se rechaza si otra pestaña cambió el contenido.
+  Una colección vacía válida (`[]`) sigue vacía. Consulta [la recuperación de datos ilegibles](docs/recuperacion-almacenamiento.md).
 - Eliminar es inmediato. **Deshacer última eliminación** recupera hasta las últimas 20
   eliminaciones de esta sesión, de la más reciente a la más antigua, con su identificador,
   nombre, poder y posición. Los personajes recuperados se guardan en el navegador.
@@ -155,6 +172,9 @@ Conserva tus archivos descargados: borrar los datos del navegador también elimi
 
 Las pruebas cubren almacenamiento, recuperación ante errores, validación, búsqueda,
 alta, edición, cancelación y eliminación desde los controles de la aplicación.
+GitHub ejecuta instalación, compilación y pruebas en las propuestas hacia `main` y al
+incorporarlas. Consulta [la verificación automática](docs/verificacion-automatica.md) para
+el entorno utilizado y su alcance respecto a Angular 15.
 
 ## Colaborar
 Consulta [CONTRIBUTING.md](CONTRIBUTING.md).
