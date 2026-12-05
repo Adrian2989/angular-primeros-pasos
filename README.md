@@ -98,7 +98,15 @@ entre pestañas. Dos escrituras exactamente simultáneas aún pueden entrar en c
 
 ## Copias de seguridad
 
-Pulsa **Descargar copia JSON** para guardar el equipo en un archivo. Para recuperarlo,
+Pulsa **Descargar copia JSON** para guardar el equipo en un archivo. Si el equipo supera
+los límites de un archivo, se prepara una copia en varias partes con
+botones para descargarlas una a una. Cada parte contiene hasta 10000 personajes y ocupa como
+máximo 1 MiB, en el mismo formato importable. Conserva todas las partes y abre cada una para
+restaurar el equipo completo. Desactiva **Omitir duplicados por nombre y poder** en cada archivo
+si quieres conservar los personajes repetidos. Las partes son una copia del momento en que
+se prepararon; si el equipo cambia, prepara otra copia completa. «Descarga solicitada» indica
+que se pidió la descarga, no que el navegador haya guardado el archivo.
+Para recuperar una copia,
 elige el archivo en **Abrir una copia**, revisa la vista previa y confirma **Agregar personajes**.
 Cancelar no modifica tu equipo. El archivo se lee localmente y no se envía a un servidor.
 
@@ -112,7 +120,7 @@ la opción para agregar copias repetidas; se vuelve a activar al abrir otro arch
 Se rechaza el archivo completo si algún
 personaje es inválido, si supera 1 MiB o si contiene más de 10000 personajes. Las copias
 vacías se pueden descargar y previsualizar, pero no modifican el equipo. Los mismos límites
-se aplican al exportar. Solo se admite el formato `dbz-characters`, versión `1`.
+se aplican a cada archivo exportado. Solo se admite el formato `dbz-characters`, versión `1`.
 Conserva tus archivos descargados: borrar los datos del navegador también elimina el equipo local.
 
 ## Verificar

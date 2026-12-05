@@ -10,6 +10,7 @@ export class BackupComponent implements OnDestroy {
   public message = '';
   public reading = false;
   public skipDuplicates = true;
+  public exportParts: { text: string; filename: string; requested: boolean }[] = [];
   get importPlan(): { characters: Character[]; skipped: number } {
     return this.backup.planImport(this.preview ?? [], this.skipDuplicates);
   }
@@ -19,16 +20,35 @@ export class BackupComponent implements OnDestroy {
   download(): void {
     this.error = '';
     this.message = '';
+    this.exportParts = [];
+    try {
+      const parts = this.backup.serializeParts();
+      this.exportParts = parts.map((text, index) => ({ text, requested: false,
+        filename: parts.length === 1 ? 'dbz-personajes.json' : 'dbz-personajes-parte-' + (index + 1) + '-de-' + parts.length + '.json'
+      }));
+      if (parts.length === 1) this.downloadPart(0);
+      else this.message = 'Se prepararon ' + parts.length + ' partes. Descarga cada archivo para conservar el equipo completo.';
+    } catch (error) {
+      this.error = error instanceof Error ? error.message : 'No se pudo preparar la copia.';
+    }
+  }
+
+  downloadPart(index: number): void {
+    const part = this.exportParts[index];
+    if (!Number.isSafeInteger(index) || !part) return;
+    this.error = '';
+    this.message = '';
     let url: string | undefined;
     try {
-      const blob = new Blob([this.backup.serialize()], { type: 'application/json;charset=utf-8' });
+      const blob = new Blob([part.text], { type: 'application/json;charset=utf-8' });
       url = URL.createObjectURL(blob);
       const anchor = document.createElement('a');
       anchor.href = url;
-      anchor.download = 'dbz-personajes.json';
+      anchor.download = part.filename;
       document.body.appendChild(anchor);
       try { anchor.click(); } finally { anchor.remove(); }
-      this.message = 'Se solicitó la descarga. Comprueba que el archivo se guardó.';
+      part.requested = true;
+      this.message = 'Se solicitó la descarga de ' + part.filename + '. Comprueba que el archivo se guardó.';
     } catch (error) {
       this.error = error instanceof Error ? error.message : 'No se pudo descargar la copia.';
     } finally {

@@ -16,6 +16,30 @@ export class CharacterBackupService {
     return text;
   }
 
+  serializeParts(): string[] {
+    const prefix = '{"format":"dbz-characters","version":1,"characters":[';
+    const suffix = ']}';
+    const overhead = new Blob([prefix, suffix]).size;
+    const parts: string[] = [];
+    let records: string[] = [];
+    let bytes = overhead;
+    for (const character of this.dbz.characters) {
+      if (!isValidCharacter(character)) throw new Error('El equipo contiene personajes no válidos.');
+      const record = JSON.stringify({ name: character.name.trim(), power: character.power });
+      const recordBytes = new Blob([record]).size;
+      if (overhead + recordBytes > MAX_BACKUP_BYTES) throw new Error('Un personaje supera el límite de la copia.');
+      if (records.length && (records.length === MAX_BACKUP_CHARACTERS || bytes + 1 + recordBytes > MAX_BACKUP_BYTES)) {
+        parts.push(prefix + records.join(',') + suffix);
+        records = [];
+        bytes = overhead;
+      }
+      bytes += (records.length ? 1 : 0) + recordBytes;
+      records.push(record);
+    }
+    if (records.length || !parts.length) parts.push(prefix + records.join(',') + suffix);
+    return parts;
+  }
+
   parse(text: string): Character[] {
     if (new Blob([text]).size > MAX_BACKUP_BYTES) throw new Error('El archivo supera el límite de 1 MiB.');
     let data: unknown;

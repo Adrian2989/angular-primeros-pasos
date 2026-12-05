@@ -2,6 +2,18 @@
   <h2 id="backup-heading">Copia de seguridad</h2>
   <p>Descarga tu equipo para conservarlo o llevarlo a otro navegador. El archivo se procesa en este dispositivo.</p>
   <button type="button" class="btn btn-outline-primary mb-3" (click)="download()">Descargar copia JSON</button>
+  <div *ngIf="exportParts.length > 1" aria-labelledby="export-parts-heading" class="mb-3">
+    <h3 id="export-parts-heading" class="h5">Copia en {{ exportParts.length }} partes</h3>
+    <p>Cada archivo respeta el límite de 1 MiB y 10000 personajes. Descarga todas las partes y abre cada una para restaurar el equipo completo.</p>
+    <p>Las partes conservan el equipo tal como estaba al preparar esta copia. Si lo modificas después, vuelve a pulsar Descargar copia JSON para preparar otra copia completa.</p>
+    <p>Para conservar personajes repetidos al restaurar, desactiva Omitir duplicados por nombre y poder en cada archivo.</p>
+    <ul id="export-parts">
+      <li *ngFor="let part of exportParts; let index = index" class="mb-2">
+        <button type="button" class="btn btn-outline-primary" (click)="downloadPart(index)">Descargar parte {{ index + 1 }} de {{ exportParts.length }}</button>
+        <span *ngIf="part.requested"> Descarga solicitada: comprueba que {{ part.filename }} se guardó.</span>
+      </li>
+    </ul>
+  </div>
   <div>
     <label for="backup-file">Abrir una copia</label>
     <input id="backup-file" class="form-control" type="file" accept=".json,application/json"
