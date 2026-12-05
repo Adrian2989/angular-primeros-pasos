@@ -27,6 +27,141 @@ describe('Backup file controls', () => {
     await fixture.whenStable();
     fixture.detectChanges();
   }
+  function backupFile(count: number, name = 'team.json'): File {
+    return new File([JSON.stringify({ format: 'dbz-characters', version: 1,
+      characters: Array.from({ length: count }, (_, index) => ({ name: 'Registro ' + (index + 1), power: index }))
+    })], name);
+  }
+  function previewNames(): string[] {
+    return Array.from(root.querySelectorAll('#backup-preview-list li')).map(row => row.textContent!.trim());
+  }
+
+  it('reviews every file record in bounded pages without importing or changing the team', async () => {
+    await component.selectFile(event(backupFile(45)));
+    await settleFocus();
+    expect(previewNames().length).toBe(20);
+    expect((root.querySelector('#backup-first-page') as HTMLButtonElement).disabled).toBeTrue();
+    const rows = [...previewNames()];
+    (root.querySelector('#backup-next-page') as HTMLButtonElement).click();
+    await settleFocus();
+    expect(root.querySelector('#backup-preview-list')?.getAttribute('start')).toBe('21');
+    expect(document.activeElement).toBe(root.querySelector('#backup-page-summary'));
+    rows.push(...previewNames());
+    (root.querySelector('#backup-next-page') as HTMLButtonElement).click();
+    await settleFocus();
+    rows.push(...previewNames());
+    expect(rows).toEqual(Array.from({ length: 45 }, (_, index) => 'Registro ' + (index + 1) + ' · Poder: ' + index));
+    expect(root.querySelector('#backup-page-summary')?.textContent).toContain('Mostrando 41 a 45 de 45');
+    expect((root.querySelector('#backup-next-page') as HTMLButtonElement).disabled).toBeTrue();
+    expect((root.querySelector('#backup-last-page') as HTMLButtonElement).disabled).toBeTrue();
+    (root.querySelector('#backup-previous-page') as HTMLButtonElement).click();
+    await settleFocus();
+    expect(previewNames()[0]).toBe('Registro 21 · Poder: 20');
+    expect(component.preview?.length).toBe(45);
+    expect(TestBed.inject(DbzService).characters.length).toBe(3);
+    expect(localStorage.getItem(CHARACTER_STORAGE_KEY)).toBeNull();
+  });
+
+  it('jumps directly to a preview page and the first and last pages', async () => {
+    await component.selectFile(event(backupFile(85)));
+    await settleFocus();
+    const select = root.querySelector('#backup-page') as HTMLSelectElement;
+    select.value = Array.from(select.options).find(option => option.textContent?.trim() === '4')!.value;
+    select.dispatchEvent(new Event('change'));
+    await settleFocus();
+    expect(previewNames()[0]).toBe('Registro 61 · Poder: 60');
+    expect(component.previewView.page).toBe(4);
+    expect(document.activeElement).toBe(root.querySelector('#backup-page-summary'));
+    (root.querySelector('#backup-last-page') as HTMLButtonElement).click();
+    await settleFocus();
+    expect(previewNames().length).toBe(5);
+    expect(select.selectedOptions[0].textContent?.trim()).toBe('5');
+    (root.querySelector('#backup-first-page') as HTMLButtonElement).click();
+    await settleFocus();
+    expect(previewNames()[0]).toBe('Registro 1 · Poder: 0');
+    expect(select.selectedOptions[0].textContent?.trim()).toBe('1');
+    expect((root.querySelector('#backup-previous-page') as HTMLButtonElement).disabled).toBeTrue();
+  });
+
+  it('imports the whole file from the last page and skips duplicates across page boundaries', async () => {
+    const records = Array.from({ length: 41 }, (_, index) => ({ name: 'Registro ' + (index + 1), power: index }));
+    records[0] = { name: 'Bulma', power: 0 };
+    records[20] = { name: 'Goku', power: 9500 };
+    records[40] = { name: 'Bulma', power: 0 };
+    const original = TestBed.inject(DbzService).characters;
+    await component.selectFile(event(new File([JSON.stringify({ format: 'dbz-characters', version: 1, characters: records })], 'mixed.json')));
+    await settleFocus();
+    (root.querySelector('#backup-last-page') as HTMLButtonElement).click();
+    await settleFocus();
+    expect(previewNames()).toEqual(['Bulma · Poder: 0']);
+    expect(component.importPlan.characters.length).toBe(39);
+    expect(component.importPlan.skipped).toBe(2);
+    expect(root.textContent).toContain('Agregar procesa el archivo completo');
+    (root.querySelector('.btn-primary') as HTMLButtonElement).click();
+    await settleFocus();
+    const team = new DbzService().characters;
+    expect(team.length).toBe(42);
+    expect(team.slice(0, 3)).toEqual(original);
+    expect(team.some(c => c.name === 'Registro 11')).toBeTrue();
+    expect(team.filter(c => c.name === 'Bulma').length).toBe(1);
+    expect(component.message).toContain('Se agregaron 39 personajes');
+    expect(component.preview).toBeNull();
+    expect(component.previewView.page).toBe(1);
+    expect(document.activeElement).toBe(root.querySelector('#backup-status'));
+  });
+
+  it('resets navigation for another file, an invalid file and cancellation', async () => {
+    await component.selectFile(event(backupFile(45)));
+    await settleFocus();
+    (root.querySelector('#backup-last-page') as HTMLButtonElement).click();
+    await settleFocus();
+    await component.selectFile(event(backupFile(41, 'other.json')));
+    await settleFocus();
+    expect(component.previewView.page).toBe(1);
+    expect(previewNames()[0]).toBe('Registro 1 · Poder: 0');
+    (root.querySelector('#backup-last-page') as HTMLButtonElement).click();
+    await settleFocus();
+    await component.selectFile(event(new File(['bad JSON'], 'invalid.json')));
+    await settleFocus();
+    expect(component.preview).toBeNull();
+    expect(root.querySelector('#backup-page')).toBeNull();
+    await component.selectFile(event(backupFile(41)));
+    await settleFocus();
+    expect(component.previewView.page).toBe(1);
+    (root.querySelector('#backup-last-page') as HTMLButtonElement).click();
+    await settleFocus();
+    (root.querySelector('#cancel-backup-import') as HTMLButtonElement).click();
+    await settleFocus();
+    expect(component.preview).toBeNull();
+    expect(component.previewView.page).toBe(1);
+    expect(document.activeElement).toBe(root.querySelector('#backup-file'));
+    expect(localStorage.getItem(CHARACTER_STORAGE_KEY)).toBeNull();
+  });
+
+  it('handles empty and exact-size previews and keeps a failed import on the reviewed page', async () => {
+    await component.selectFile(event(backupFile(0)));
+    await settleFocus();
+    expect(root.querySelector('#backup-page-summary')?.textContent).toContain('Mostrando 0 a 0 de 0');
+    expect(root.querySelector('#backup-page')).toBeNull();
+    expect((root.querySelector('.btn-primary') as HTMLButtonElement).disabled).toBeTrue();
+    await component.selectFile(event(backupFile(20)));
+    await settleFocus();
+    expect(previewNames().length).toBe(20);
+    expect(root.querySelector('#backup-page')).toBeNull();
+    await component.selectFile(event(backupFile(41)));
+    await settleFocus();
+    (root.querySelector('#backup-last-page') as HTMLButtonElement).click();
+    await settleFocus();
+    new DbzService().addCharacter({ name: 'Gohan', power: 10 });
+    (root.querySelector('.btn-primary') as HTMLButtonElement).click();
+    await settleFocus();
+    expect(component.previewView.page).toBe(3);
+    expect(previewNames()).toEqual(['Registro 41 · Poder: 40']);
+    expect(component.preview?.length).toBe(41);
+    expect(document.activeElement).toBe(root.querySelector('#backup-error'));
+    expect(new DbzService().characters.length).toBe(4);
+  });
+
   it('moves from the focused file selector to the preview without importing automatically', async () => {
     (root.querySelector('#backup-file') as HTMLInputElement).focus();
     await component.selectFile(event(new File([text], 'team.json')));

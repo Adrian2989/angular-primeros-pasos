@@ -109,6 +109,10 @@ que se pidió la descarga, no que el navegador haya guardado el archivo.
 Para recuperar una copia,
 elige el archivo en **Abrir una copia**, revisa la vista previa y confirma **Agregar personajes**.
 Cancelar no modifica tu equipo. El archivo se lee localmente y no se envía a un servidor.
+La vista previa permite revisar todos los registros del archivo en páginas de 20, con **Primera**,
+**Anterior**, **Ir a página de la copia**, **Siguiente** y **Última**. Al navegar se enfoca el resumen
+de la página; abrir otro archivo o cancelar reinicia la vista. Esta paginación solo sirve para revisar:
+**Agregar** procesa el archivo completo, respetando la opción de omitir duplicados, no solo la página visible.
 Durante una lectura pendiente puedes pulsar **Cancelar lectura**: se ignora su resultado aunque
 termine más tarde. Al cancelar, el foco vuelve a **Abrir una copia**. Al confirmar una importación,
 el foco pasa al mensaje de resultado; si falla, pasa al error y la vista previa se conserva.
