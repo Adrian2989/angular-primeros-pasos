@@ -5,7 +5,7 @@ import { CharacterBackupService, MAX_BACKUP_BYTES } from '../../services/charact
 @Component({ selector: 'dbz-backup', templateUrl: './backup.component.html' })
 export class BackupComponent implements AfterViewChecked, OnDestroy {
   @Input() importDisabled = false;
-  public preview: Character[] | null = null;
+  public preview: readonly Character[] | null = null;
   public readonly previewPageSize = 20;
   private requestedPreviewPage = 1;
   get previewView(): { characters: Character[]; total: number; first: number; last: number; page: number; pages: number; pageOptions: number[] } {
@@ -27,8 +27,18 @@ export class BackupComponent implements AfterViewChecked, OnDestroy {
   public reading = false;
   public skipDuplicates = true;
   public exportParts: { text: string; filename: string; requested: boolean }[] = [];
+  private cachedImportPlan: {
+    preview: readonly Character[] | null; skipDuplicates: boolean; revision: number;
+    plan: { characters: Character[]; skipped: number };
+  } | null = null;
   get importPlan(): { characters: Character[]; skipped: number } {
-    return this.backup.planImport(this.preview ?? [], this.skipDuplicates);
+    const revision = this.backup.teamRevision;
+    const cached = this.cachedImportPlan;
+    if (cached && cached.preview === this.preview && cached.skipDuplicates === this.skipDuplicates
+      && cached.revision === revision) return cached.plan;
+    const plan = this.backup.planImport(this.preview ?? [], this.skipDuplicates);
+    this.cachedImportPlan = { preview: this.preview, skipDuplicates: this.skipDuplicates, revision, plan };
+    return plan;
   }
   private request = 0;
   @ViewChild('fileInput') fileInput?: ElementRef<HTMLInputElement>;
@@ -109,6 +119,7 @@ export class BackupComponent implements AfterViewChecked, OnDestroy {
     const origin = this.fileInput?.nativeElement;
     const followRead = origin && document.activeElement === origin ? origin : undefined;
     this.skipDuplicates = true;
+    this.cachedImportPlan = null;
     this.preview = null;
     this.requestedPreviewPage = 1;
     this.error = '';
@@ -140,7 +151,7 @@ export class BackupComponent implements AfterViewChecked, OnDestroy {
   confirmImport(): void {
     if (this.importDisabled || !this.preview?.length) return;
     // Recompute against the current team, which may have changed since the preview opened.
-    const plan = this.importPlan;
+    const plan = this.backup.planImport(this.preview, this.skipDuplicates);
     const count = plan.characters.length;
     if (!count) return;
     if (!this.backup.restore(plan.characters)) {
@@ -157,6 +168,7 @@ export class BackupComponent implements AfterViewChecked, OnDestroy {
   cancel(): void {
     const wasReading = this.reading;
     this.request++;
+    this.cachedImportPlan = null;
     this.preview = null;
     this.requestedPreviewPage = 1;
     this.error = '';
@@ -164,5 +176,5 @@ export class BackupComponent implements AfterViewChecked, OnDestroy {
     this.reading = false;
     this.focusAfterRender = { kind: 'file' };
   }
-  ngOnDestroy(): void { this.request++; this.destroyed = true; }
+  ngOnDestroy(): void { this.request++; this.destroyed = true; this.cachedImportPlan = null; }
 }

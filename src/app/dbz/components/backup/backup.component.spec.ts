@@ -36,6 +36,102 @@ describe('Backup file controls', () => {
     return Array.from(root.querySelectorAll('#backup-preview-list li')).map(row => row.textContent!.trim());
   }
 
+  it('does not recheck ten thousand records when rendering or navigating an unchanged preview', async () => {
+    const plan = spyOn(TestBed.inject(CharacterBackupService), 'planImport').and.callThrough();
+    await component.selectFile(event(backupFile(10000)));
+    await settleFocus();
+    const expectedSummary = root.querySelector('#import-summary')?.textContent;
+    const callsAfterFirstRender = plan.calls.count();
+    expect(callsAfterFirstRender).toBe(1);
+    fixture.detectChanges();
+    component.goToPreviewPage(500);
+    await settleFocus();
+    expect(previewNames().length).toBe(20);
+    expect(previewNames()[0]).toBe('Registro 9981 · Poder: 9980');
+    expect(root.querySelector('#import-summary')?.textContent).toBe(expectedSummary);
+    expect(plan.calls.count()).toBe(callsAfterFirstRender);
+    expect(component.importPlan.characters.length).toBe(10000);
+  });
+
+  it('refreshes duplicate counts after additions, edits, deletions, undo and explicit storage reload', async () => {
+    const dbz = TestBed.inject(DbzService);
+    const contents = JSON.stringify({ format: 'dbz-characters', version: 1, characters: [
+      { name: 'Goku', power: 9500 }, { name: 'Bulma', power: 0 }, { name: 'Gohan', power: 10 }
+    ] });
+    await component.selectFile(event(new File([contents], 'team.json')));
+    const expectCounts = (additions: number, skipped: number) => {
+      fixture.detectChanges();
+      expect(root.querySelector('#import-summary')?.textContent).toContain(
+        'Se agregarán ' + additions + ' personajes; se omitirán ' + skipped + ' duplicados.');
+    };
+    expectCounts(2, 1);
+    dbz.addCharacter({ name: 'Bulma', power: 0 });
+    expectCounts(1, 2);
+    const bulma = dbz.characters.find(character => character.name === 'Bulma')!;
+    dbz.updateCharacter({ ...bulma, power: 1 });
+    expectCounts(2, 1);
+    const goku = dbz.characters.find(character => character.name === 'Goku')!;
+    dbz.deleteCharacterById(goku.id!);
+    expectCounts(3, 0);
+    dbz.undoLastDeletion();
+    expectCounts(2, 1);
+    dbz.deleteCharacterById(goku.id!);
+    dbz.deleteCharacterById(bulma.id!);
+    expectCounts(3, 0);
+    dbz.undoAllDeletions();
+    expectCounts(2, 1);
+    localStorage.setItem(CHARACTER_STORAGE_KEY, '[]');
+    expect(dbz.checkForExternalChanges()).toBeFalse();
+    expect(dbz.reloadFromStorage()).toBeTrue();
+    expectCounts(3, 0);
+  });
+
+  it('refreshes the plan when toggling duplicates or selecting another file', async () => {
+    const dbz = TestBed.inject(DbzService);
+    const original = dbz.characters;
+    await component.selectFile(event(new File([JSON.stringify({
+      format: 'dbz-characters', version: 1, characters: original
+    })], 'existing.json')));
+    await settleFocus();
+    const plan = spyOn(TestBed.inject(CharacterBackupService), 'planImport').and.callThrough();
+    expect(component.importPlan.characters.length).toBe(0);
+    const checkbox = root.querySelector('#skip-backup-duplicates') as HTMLInputElement;
+    checkbox.click();
+    await settleFocus();
+    expect(component.importPlan.characters.length).toBe(3);
+    expect(plan.calls.count()).toBe(1);
+    checkbox.click();
+    await settleFocus();
+    expect(component.importPlan.skipped).toBe(3);
+    expect(plan.calls.count()).toBe(2);
+    await component.selectFile(event(new File([text], 'different.json')));
+    await settleFocus();
+    expect(component.importPlan).toEqual({ characters: [{ name: 'Bulma', power: 0 }], skipped: 0 });
+    expect(plan.calls.count()).toBe(3);
+    expect(dbz.characters).toEqual(original);
+  });
+
+  it('updates counts for session-only changes and keeps the plan after failed mutations or a save retry', async () => {
+    const dbz = TestBed.inject(DbzService);
+    await component.selectFile(event(new File([text], 'team.json')));
+    await settleFocus();
+    const plan = spyOn(TestBed.inject(CharacterBackupService), 'planImport').and.callThrough();
+    const write = spyOn(Storage.prototype, 'setItem').and.throwError('Quota exceeded');
+    dbz.addCharacter({ name: 'Bulma', power: 0 });
+    await settleFocus();
+    expect(component.importPlan.skipped).toBe(1);
+    expect((root.querySelector('.btn-primary') as HTMLButtonElement).disabled).toBeTrue();
+    expect(dbz.hasPendingSave).toBeTrue();
+    expect(plan.calls.count()).toBe(1);
+    expect(dbz.addCharacter({ name: '', power: 1 })).toBeFalse();
+    expect(dbz.deleteCharacterById('missing')).toBeFalse();
+    write.and.callThrough();
+    expect(dbz.retrySave()).toBeTrue();
+    await settleFocus();
+    expect(plan.calls.count()).toBe(1);
+    expect(component.importPlan.skipped).toBe(1);
+  });
+
   it('reviews every file record in bounded pages without importing or changing the team', async () => {
     await component.selectFile(event(backupFile(45)));
     await settleFocus();
