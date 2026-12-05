@@ -1,7 +1,7 @@
 import { Component, ElementRef, EventEmitter, Input, OnChanges, Output, SimpleChanges, ViewChild } from '@angular/core';
 import { NgForm } from '@angular/forms';
 import { Character } from '../../interfaces/character.interface';
-import { validateCharacter } from '../../validators/character-validation';
+import { FRACTIONAL_POWER_ERROR, hasFractionalPowerInput, validateCharacter } from '../../validators/character-validation';
 
 @Component({
   selector: 'dbz-add-character',
@@ -22,10 +22,14 @@ export class AddCharacterComponent implements OnChanges {
   public submitted = false;
   get hasUnsavedChanges(): boolean {
     const original = this.selectedCharacter ?? { name: '', power: 0 };
-    return this.character.name !== original.name || this.character.power !== original.power;
+    return this.character.name !== original.name || this.character.power !== original.power || !!this.rawPowerError;
   }
   get nameError(): string | null { return this.submitted ? validateCharacter(this.character).name : null; }
-  get powerError(): string | null { return this.submitted ? validateCharacter(this.character).power : null; }
+  private get rawPowerError(): string | null {
+    const text = this.powerInput?.nativeElement.value;
+    return text !== undefined && hasFractionalPowerInput(text) ? FRACTIONAL_POWER_ERROR : null;
+  }
+  get powerError(): string | null { return this.submitted ? validateCharacter(this.character).power || this.rawPowerError : null; }
   get error(): string { return this.nameError || this.powerError ? 'Revisa los campos marcados antes de guardar.' : ''; }
   focusName(): void { this.nameInput?.nativeElement.focus(); }
   ngOnChanges(changes: SimpleChanges): void {
@@ -38,7 +42,7 @@ export class AddCharacterComponent implements OnChanges {
     if (this.savingDisabled) return;
     this.submitted = true;
     const errors = validateCharacter(this.character);
-    if (errors.name || errors.power) {
+    if (errors.name || errors.power || this.rawPowerError) {
       if (errors.name) this.focusName();
       else this.powerInput?.nativeElement.focus();
       return;
