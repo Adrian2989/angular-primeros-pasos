@@ -12,9 +12,11 @@ export const MAX_UNDO_DELETIONS = 20;
 export class DbzService {
   public storageWarning = '';
   public storageConflict = false;
+  public unreadableStorage = false;
   private pendingSave = false;
   get hasPendingSave(): boolean { return this.pendingSave; }
   private lastStoredValue: string | null = null;
+  get unreadableStoredText(): string | null { return this.unreadableStorage ? this.lastStoredValue : null; }
   private canPersist = true;
   private items: Character[] = this.load();
   private deletions: { character: Character; index: number }[] = [];
@@ -93,6 +95,7 @@ export class DbzService {
       this.lastStoredValue = stored;
       this.deletions = [];
       this.storageConflict = false;
+      this.unreadableStorage = false;
       this.storageWarning = '';
       this.canPersist = true;
       this.pendingSave = false;
@@ -116,7 +119,13 @@ export class DbzService {
       const stored = localStorage.getItem(CHARACTER_STORAGE_KEY);
       this.lastStoredValue = stored;
       if (stored !== null) {
-        return this.parseStoredCharacters(stored);
+        try {
+          return this.parseStoredCharacters(stored);
+        } catch {
+          this.unreadableStorage = true;
+          this.storageConflict = true;
+          this.storageWarning = 'El equipo guardado no se puede leer. Se muestran ejemplos sin modificar el contenido original.';
+        }
       }
     } catch {
       this.storageWarning = 'No se pudieron cargar los datos guardados. Se muestran los personajes de ejemplo.';
@@ -132,6 +141,25 @@ export class DbzService {
     if (!this.checkForExternalChanges()) return false;
     this.save();
     return !this.pendingSave;
+  }
+  replaceUnreadableStorage(): boolean {
+    if (!this.unreadableStorage) return false;
+    try {
+      // Only replace the exact content reviewed by the user, never a newer tab's data.
+      if (localStorage.getItem(CHARACTER_STORAGE_KEY) !== this.lastStoredValue) {
+        this.storageWarning = 'El contenido guardado cambió. Carga la versión guardada antes de continuar.';
+        return false;
+      }
+      this.canPersist = true;
+      this.save();
+      if (this.pendingSave) return false;
+      this.unreadableStorage = false;
+      this.storageConflict = false;
+      return true;
+    } catch {
+      this.storageWarning = 'No se pudo comprobar el contenido guardado. El original se conserva.';
+      return false;
+    }
   }
   private save(): void {
     this.pendingSave = true;
