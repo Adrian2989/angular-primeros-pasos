@@ -25,8 +25,23 @@
   <button *ngIf="reading" id="cancel-backup-read" type="button" class="btn btn-outline-secondary" (click)="cancel()">Cancelar lectura</button>
   <div *ngIf="preview !== null" aria-labelledby="backup-preview-heading">
     <h3 #previewHeading id="backup-preview-heading" tabindex="-1" class="h5">Vista previa: {{ preview.length }} personajes</h3>
-    <ul><li *ngFor="let character of preview | slice:0:5">{{ character.name }} · Poder: {{ character.power }}</li></ul>
-    <p *ngIf="preview.length > 5">Se muestran los primeros 5 personajes.</p>
+    <ng-container *ngIf="previewView as view">
+      <p #previewPageSummary id="backup-page-summary" tabindex="-1" role="status" aria-live="polite">
+        Mostrando {{ view.first }} a {{ view.last }} de {{ view.total }} registros del archivo. Página {{ view.page }} de {{ view.pages }}.
+      </p>
+      <ol id="backup-preview-list" [start]="view.first || 1"><li *ngFor="let character of view.characters">{{ character.name }} · Poder: {{ character.power }}</li></ol>
+      <nav *ngIf="view.pages > 1" class="d-flex flex-wrap gap-2 align-items-center my-2" aria-label="Páginas de la copia">
+        <button id="backup-first-page" type="button" class="btn btn-outline-primary" [disabled]="view.page === 1" (click)="goToPreviewPage(1)">Primera</button>
+        <button id="backup-previous-page" type="button" class="btn btn-outline-primary" [disabled]="view.page === 1" (click)="goToPreviewPage(view.page - 1)">Anterior</button>
+        <label for="backup-page">Ir a página de la copia</label>
+        <select id="backup-page" class="form-select w-auto" [ngModel]="view.page" (ngModelChange)="goToPreviewPage($event)" aria-describedby="backup-page-summary">
+          <option *ngFor="let page of view.pageOptions" [ngValue]="page">{{ page }}</option>
+        </select>
+        <button id="backup-next-page" type="button" class="btn btn-outline-primary" [disabled]="view.page === view.pages" (click)="goToPreviewPage(view.page + 1)">Siguiente</button>
+        <button id="backup-last-page" type="button" class="btn btn-outline-primary" [disabled]="view.page === view.pages" (click)="goToPreviewPage(view.pages)">Última</button>
+      </nav>
+    </ng-container>
+    <p>Las páginas solo sirven para revisar. Agregar procesa el archivo completo, aplicando la opción de omitir duplicados.</p>
     <p *ngIf="preview.length === 0">Esta copia está vacía. No hay personajes para agregar.</p>
     <div class="form-check mb-2">
       <input id="skip-backup-duplicates" type="checkbox" class="form-check-input" [(ngModel)]="skipDuplicates" aria-describedby="duplicate-help">

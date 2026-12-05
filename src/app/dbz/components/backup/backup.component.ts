@@ -6,6 +6,22 @@ import { CharacterBackupService, MAX_BACKUP_BYTES } from '../../services/charact
 export class BackupComponent implements AfterViewChecked, OnDestroy {
   @Input() importDisabled = false;
   public preview: Character[] | null = null;
+  public readonly previewPageSize = 20;
+  private requestedPreviewPage = 1;
+  get previewView(): { characters: Character[]; total: number; first: number; last: number; page: number; pages: number; pageOptions: number[] } {
+    const characters = this.preview ?? [];
+    const pages = Math.max(1, Math.ceil(characters.length / this.previewPageSize));
+    const page = Math.min(this.requestedPreviewPage, pages);
+    const offset = (page - 1) * this.previewPageSize;
+    return { characters: characters.slice(offset, offset + this.previewPageSize), total: characters.length,
+      first: characters.length ? offset + 1 : 0, last: Math.min(offset + this.previewPageSize, characters.length),
+      page, pages, pageOptions: Array.from({ length: pages }, (_, index) => index + 1) };
+  }
+  goToPreviewPage(page: number): void {
+    if (!Number.isSafeInteger(page)) return;
+    this.requestedPreviewPage = Math.max(1, Math.min(page, this.previewView.pages));
+    this.focusAfterRender = { kind: 'previewPage' };
+  }
   public error = '';
   public message = '';
   public reading = false;
@@ -17,9 +33,10 @@ export class BackupComponent implements AfterViewChecked, OnDestroy {
   private request = 0;
   @ViewChild('fileInput') fileInput?: ElementRef<HTMLInputElement>;
   @ViewChild('previewHeading') previewHeading?: ElementRef<HTMLHeadingElement>;
+  @ViewChild('previewPageSummary') previewPageSummary?: ElementRef<HTMLParagraphElement>;
   @ViewChild('backupError') backupError?: ElementRef<HTMLParagraphElement>;
   @ViewChild('backupStatus') backupStatus?: ElementRef<HTMLParagraphElement>;
-  private focusAfterRender: { kind: 'file' | 'preview' | 'error' | 'status'; from?: HTMLElement } | null = null;
+  private focusAfterRender: { kind: 'file' | 'preview' | 'previewPage' | 'error' | 'status'; from?: HTMLElement } | null = null;
   private focusRequest = 0;
   private destroyed = false;
   constructor(private backup: CharacterBackupService) {}
@@ -34,7 +51,8 @@ export class BackupComponent implements AfterViewChecked, OnDestroy {
       if (this.destroyed || request !== this.focusRequest) return;
       if (target.from && document.activeElement !== target.from) return;
       const element = target.kind === 'file' ? this.fileInput : target.kind === 'preview'
-        ? this.previewHeading : target.kind === 'error' ? this.backupError : this.backupStatus;
+        ? this.previewHeading : target.kind === 'previewPage' ? this.previewPageSummary
+          : target.kind === 'error' ? this.backupError : this.backupStatus;
       element?.nativeElement.focus();
     });
   }
@@ -92,6 +110,7 @@ export class BackupComponent implements AfterViewChecked, OnDestroy {
     const followRead = origin && document.activeElement === origin ? origin : undefined;
     this.skipDuplicates = true;
     this.preview = null;
+    this.requestedPreviewPage = 1;
     this.error = '';
     this.message = '';
     this.reading = false;
@@ -139,6 +158,7 @@ export class BackupComponent implements AfterViewChecked, OnDestroy {
     const wasReading = this.reading;
     this.request++;
     this.preview = null;
+    this.requestedPreviewPage = 1;
     this.error = '';
     this.message = (wasReading ? 'Lectura cancelada.' : 'Importación cancelada.') + ' No se modificó el equipo.';
     this.reading = false;
