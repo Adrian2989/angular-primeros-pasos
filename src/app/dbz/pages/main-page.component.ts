@@ -6,6 +6,15 @@ import { ListComponent } from '../components/list/list.component';
 import { createCharacterNameMatcher } from '../utils/character-search';
 
 type CharacterSort = 'original' | 'name-asc' | 'name-desc' | 'power-asc' | 'power-desc';
+interface CharacterProjection {
+  revision: number;
+  query: string;
+  sortBy: CharacterSort;
+  minimum: number | null;
+  maximum: number | null;
+  total: number;
+  characters: readonly Character[];
+}
 
 @Component({ selector: 'app-dbz-main-page', templateUrl: './main-page.component.html' })
 export class MainPageComponent implements AfterViewChecked, OnDestroy {
@@ -32,6 +41,7 @@ export class MainPageComponent implements AfterViewChecked, OnDestroy {
   private focusRequest = 0;
   private destroyed = false;
   private readonly nameOrder = new Intl.Collator('es', { sensitivity: 'base', numeric: true });
+  private cachedProjection: CharacterProjection | null = null;
   constructor(private dbzService: DbzService) {}
   ngAfterViewChecked(): void {
     const target = this.focusAfterRender;
@@ -46,7 +56,7 @@ export class MainPageComponent implements AfterViewChecked, OnDestroy {
       else if (!this.characterList?.focusEditButton(target.id)) this.searchInput?.nativeElement.focus();
     });
   }
-  ngOnDestroy(): void { this.destroyed = true; }
+  ngOnDestroy(): void { this.destroyed = true; this.cachedProjection = null; }
   @HostListener('window:beforeunload', ['$event'])
   onBeforeUnload(event: BeforeUnloadEvent): void {
     if (!this.characterForm?.hasUnsavedChanges && !this.hasPendingSave) return;
@@ -129,13 +139,14 @@ export class MainPageComponent implements AfterViewChecked, OnDestroy {
       && (range.maximum === null || character.power <= range.maximum));
   }
   get listView(): { characters: Character[]; total: number; matches: number; page: number; pages: number; pageOptions: number[]; first: number; last: number } {
-    const matches = this.filteredCharacters;
+    const projection = this.characterProjection;
+    const matches = projection.characters;
     const pages = Math.max(1, Math.ceil(matches.length / this.pageSize));
     const page = Math.min(this.requestedPage, pages);
     const offset = (page - 1) * this.pageSize;
     return {
-      characters: matches.slice(offset, offset + this.pageSize),
-      total: this.characters.length,
+      characters: matches.slice(offset, offset + this.pageSize).map(character => ({ ...character })),
+      total: projection.total,
       matches: matches.length,
       page,
       pages,
@@ -150,21 +161,34 @@ export class MainPageComponent implements AfterViewChecked, OnDestroy {
     this.focusAfterRender = { kind: 'page' };
   }
   private returnToCharacter(id?: string): void {
-    const index = this.filteredCharacters.findIndex(character => character.id === id);
+    const index = this.characterProjection.characters.findIndex(character => character.id === id);
     if (index >= 0) this.requestedPage = Math.floor(index / this.pageSize) + 1;
     this.focusAfterRender = { kind: 'list', id };
   }
   get characters(): Character[] { return this.dbzService.characters; }
   get filteredCharacters(): Character[] {
+    return this.characterProjection.characters.map(character => ({ ...character }));
+  }
+  private get characterProjection(): CharacterProjection {
+    const revision = this.dbzService.charactersRevision;
+    const minimum = this.appliedPowerRange?.minimum ?? null;
+    const maximum = this.appliedPowerRange?.maximum ?? null;
+    const cached = this.cachedProjection;
+    if (cached && cached.revision === revision && cached.query === this.query && cached.sortBy === this.sortBy
+      && cached.minimum === minimum && cached.maximum === maximum) return cached;
     const matchesName = createCharacterNameMatcher(this.query);
-    const characters = this.characters.filter(c => matchesName(c.name) && this.matchesPowerRange(c));
+    const team = this.characters;
+    const characters = team.filter(c => matchesName(c.name) && this.matchesPowerRange(c));
     switch (this.sortBy) {
-      case 'name-asc': return characters.sort((a, b) => this.nameOrder.compare(a.name, b.name));
-      case 'name-desc': return characters.sort((a, b) => this.nameOrder.compare(b.name, a.name));
-      case 'power-asc': return characters.sort((a, b) => a.power - b.power);
-      case 'power-desc': return characters.sort((a, b) => b.power - a.power);
-      default: return characters;
+      case 'name-asc': characters.sort((a, b) => this.nameOrder.compare(a.name, b.name)); break;
+      case 'name-desc': characters.sort((a, b) => this.nameOrder.compare(b.name, a.name)); break;
+      case 'power-asc': characters.sort((a, b) => a.power - b.power); break;
+      case 'power-desc': characters.sort((a, b) => b.power - a.power); break;
     }
+    const projection = { revision, query: this.query, sortBy: this.sortBy, minimum, maximum,
+      total: team.length, characters };
+    this.cachedProjection = projection;
+    return projection;
   }
   get storageWarning(): string { return this.dbzService.storageWarning; }
   get hasPendingSave(): boolean { return this.dbzService.hasPendingSave; }
